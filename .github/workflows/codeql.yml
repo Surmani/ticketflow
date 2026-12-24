@@ -1,6 +1,7 @@
 name: CodeQL
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -30,10 +31,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # build-mode "none" extracts the Java sources directly, without compiling.
-          # It is GitHub's recommended mode for Java and works even before there are compiled classes.
           - language: java-kotlin
-            build-mode: none
+            build-mode: manual
           # javascript-typescript is added when the Angular app is created (issue #35)
 
     steps:
@@ -42,8 +41,21 @@ jobs:
         with:
           persist-credentials: false
 
+      # CodeQL fails when there is no analyzable code. Until the first service exists (#11),
+      # the repository only has package-info.java, so the analysis is skipped instead of failing.
+      - name: Check for analyzable sources
+        id: sources
+        run: |
+          if [ "${{ matrix.language }}" = "java-kotlin" ]; then
+            count=$(git ls-files '*.java' | grep -v 'package-info.java$' | wc -l)
+          else
+            count=$(git ls-files '*.ts' '*.js' | wc -l)
+          fi
+          echo "found=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "Analyzable ${{ matrix.language }} files: $count"
+
       - name: Set up Java 21
-        if: matrix.language == 'java-kotlin'
+        if: steps.sources.outputs.found == 'true' && matrix.language == 'java-kotlin'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -51,6 +63,7 @@ jobs:
           cache: maven
 
       - name: Initialize CodeQL
+        if: steps.sources.outputs.found == 'true'
         uses: github/codeql-action/init@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
         with:
           languages: ${{ matrix.language }}
@@ -59,10 +72,11 @@ jobs:
           queries: security-extended
 
       - name: Build
-        if: matrix.build-mode == 'manual'
+        if: steps.sources.outputs.found == 'true' && matrix.build-mode == 'manual'
         run: ./mvnw -B -ntp compile -DskipTests
 
       - name: Analyze
+        if: steps.sources.outputs.found == 'true'
         uses: github/codeql-action/analyze@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
         with:
           category: "/language:${{ matrix.language }}"
