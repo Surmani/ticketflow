@@ -30,8 +30,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # build-mode "none" extracts the Java sources directly, without compiling.
+          # It is GitHub's recommended mode for Java and works even before there are compiled classes.
           - language: java-kotlin
-            build-mode: manual
+            build-mode: none
           # javascript-typescript is added when the Angular app is created (issue #35)
 
     steps:
