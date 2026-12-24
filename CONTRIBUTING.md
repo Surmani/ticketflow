@@ -21,3 +21,14 @@ The build fails when code is not formatted or breaks a Checkstyle rule. Both run
 Run `./mvnw spotless:apply` before committing.
 
 IntelliJ IDEA users can install the *palantir-java-format* plugin so the IDE formats code the same way as the build.
+
+## Tests
+| Type | File name | Runs with | Command |
+|------|-----------|-----------|---------|
+| Unit | `*Test.java` | Surefire (`test` phase) | `./mvnw test` |
+| Integration | `*IT.java` | Failsafe (`integration-test` / `verify` phases) | `./mvnw verify -DskipUnitTests` |
+
+`./mvnw verify` runs both.
+
+## Continuous integration
+Every push and every pull request to `main` runs the [CI workflow](.github/workflows/ci.yml): build and code quality checks, unit tests, then integration tests. Test reports are uploaded as an artifact when a step fails.
