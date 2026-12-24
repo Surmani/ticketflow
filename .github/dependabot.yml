@@ -39,3 +39,8 @@ updates:
     labels: [dependencies]
     commit-message:
       prefix: "build(deps)"
+    ignore:
+      # A PostgreSQL major upgrade changes the on-disk data format and needs a planned
+      # migration (pg_upgrade or dump/restore), so it is never done by an automatic PR
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
