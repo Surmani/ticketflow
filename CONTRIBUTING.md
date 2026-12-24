@@ -32,3 +32,30 @@ IntelliJ IDEA users can install the *palantir-java-format* plugin so the IDE for
 
 ## Continuous integration
 Every push and every pull request to `main` runs the [CI workflow](.github/workflows/ci.yml): build and code quality checks, unit tests, then integration tests. Test reports are uploaded as an artifact when a step fails.
+
+## Workflow
+`main` is protected: nothing is pushed to it directly. Every change goes through a pull request.
+
+1. Pick an issue and create a branch from `main` named `<type>/<issue-number>-<short-description>`:
+   ```bash
+   git switch main && git pull
+   git switch -c feat/12-user-registration
+   ```
+   Types: `feat`, `fix`, `chore`, `docs`, `ci`, `test`, `refactor`, `security`.
+2. Commit, push the branch and open a pull request to `main`. The [PR template](.github/pull_request_template.md)
+   includes a checklist; the description must reference the issue (`Closes #12`).
+3. Required checks must pass before merging:
+
+   | Check | Workflow |
+   |-------|----------|
+   | `Build and test` | [CI](.github/workflows/ci.yml) |
+   | `Analyze (java-kotlin)` | [CodeQL](.github/workflows/codeql.yml) |
+   | `Pull request conventions` | [PR checks](.github/workflows/pr-checks.yml): branch name and linked issue |
+
+4. All review conversations must be resolved, and the branch must be up to date with `main`.
+5. Merge with **squash**, so each pull request becomes one commit on `main`.
+
+### Protection rules
+The protection of `main` is versioned in [`.github/rulesets/main-protection.json`](.github/rulesets/main-protection.json):
+no deletion, no force push, linear history, pull request required, squash merge only and the required checks above.
+To apply it: *Settings → Rules → Rulesets → New ruleset → Import a ruleset* and select the file.
