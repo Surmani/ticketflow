@@ -1,0 +1,41 @@
+# Dependabot keeps dependencies up to date and opens PRs for security fixes.
+# New ecosystems are added here as the project grows:
+#   - npm: when the Angular app (frontend/) and the React admin are created
+#   - docker: when the production Dockerfiles are added
+version: 2
+
+updates:
+  - package-ecosystem: maven
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    labels: [dependencies]
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      # Minor and patch updates arrive together in one PR to reduce noise
+      maven-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies]
+    commit-message:
+      prefix: "ci(deps)"
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies]
+    commit-message:
+      prefix: "build(deps)"
