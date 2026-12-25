@@ -48,7 +48,7 @@ Every push and every pull request to `main` runs the [CI workflow](.github/workf
    git switch main && git pull
    git switch -c feat/12-user-registration
    ```
-   Types: `feat`, `fix`, `chore`, `docs`, `ci`, `test`, `refactor`, `security`.
+   Types: `feat`, `fix`, `security`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `revert`.
 2. Commit, push the branch and open a pull request to `main`. The [PR template](.github/pull_request_template.md)
    includes a checklist; the description must reference the issue (`Closes #12`).
 3. Required checks must pass before merging:
@@ -58,7 +58,7 @@ Every push and every pull request to `main` runs the [CI workflow](.github/workf
    | `Build and test` | [CI](.github/workflows/ci.yml) |
    | `Secret scan` | [CI](.github/workflows/ci.yml): gitleaks over the full Git history |
    | `Analyze (java-kotlin)` | [CodeQL](.github/workflows/codeql.yml) |
-   | `Pull request conventions` | [PR checks](.github/workflows/pr-checks.yml): branch name and linked issue |
+   | `Pull request conventions` | [PR checks](.github/workflows/pr-checks.yml): PR title, branch name and linked issue |
    | `AI review` | [AI review](.github/workflows/ai-review.yml): automated code review following [REVIEW.md](REVIEW.md) |
 
 4. The AI reviewer posts inline comments tagged `🔴 Blocker`, `🟡 Suggestion` or `🔵 Nit`, plus a summary.
@@ -69,3 +69,45 @@ Every push and every pull request to `main` runs the [CI workflow](.github/workf
 The protection of `main` is versioned in [`.github/rulesets/main-protection.json`](.github/rulesets/main-protection.json):
 no deletion, no force push, linear history, pull request required, squash merge only and the required checks above.
 To apply it: *Settings → Rules → Rulesets → New ruleset → Import a ruleset* and select the file.
+
+## Commit messages and versioning
+Pull requests are squash-merged, so **the PR title becomes the commit message on `main`**.
+It must follow [Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(<optional scope>): <description>
+
+feat(auth): add user registration with Argon2id
+fix(order): release expired seat reservations
+security(auth): rate limit login attempts
+```
+
+Versions follow [Semantic Versioning](https://semver.org/) and are calculated from the commit types:
+
+| Commit | Version bump (before 1.0.0) | Version bump (from 1.0.0) |
+|--------|-----------------------------|---------------------------|
+| `fix:` | patch (0.1.0 → 0.1.1) | patch |
+| `feat:` | minor (0.1.0 → 0.2.0) | minor |
+| `feat!:` or `BREAKING CHANGE:` | minor | major |
+| other types | no release on their own, listed in the changelog | same |
+
+## Releases
+[release-please](https://github.com/googleapis/release-please) runs on every push to `main` and keeps a
+release PR (`chore(main): release x.y.z`) up to date with the next version and the changelog.
+Merging that PR creates the Git tag, the GitHub Release, updates `CHANGELOG.md` and sets the Maven version.
+Each milestone ends with a release.
+
+To force a specific version (only needed when the commits would not produce the desired one, as for the
+first release `v0.1.0`, whose commits are all `chore`/`ci`/`docs`), set `"release-as"` in
+`release-please-config.json`. **Remove it in a follow-up PR right after that release merges**, otherwise
+every later release PR keeps proposing the same version.
+
+The release PR is opened with `RELEASE_PLEASE_TOKEN`, a fine-grained personal access token, because PRs
+opened with the default `GITHUB_TOKEN` do not trigger the required checks. Create it at
+*GitHub → Settings → Developer settings → Fine-grained tokens* with:
+- **Repository access:** only this repository
+- **Permissions:** Contents *read and write*, Pull requests *read and write*, Issues *read and write*
+- An expiration date (renew it when it expires)
+
+and save it as the Actions secret `RELEASE_PLEASE_TOKEN`.
+
