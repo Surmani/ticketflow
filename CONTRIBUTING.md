@@ -51,8 +51,10 @@ Every push and every pull request to `main` runs the [CI workflow](.github/workf
    | `Build and test` | [CI](.github/workflows/ci.yml) |
    | `Analyze (java-kotlin)` | [CodeQL](.github/workflows/codeql.yml) |
    | `Pull request conventions` | [PR checks](.github/workflows/pr-checks.yml): branch name and linked issue |
+   | `AI review` | [AI review](.github/workflows/ai-review.yml): automated code review following [REVIEW.md](REVIEW.md) |
 
-4. All review conversations must be resolved, and the branch must be up to date with `main`.
+4. The AI reviewer posts inline comments tagged `🔴 Blocker`, `🟡 Suggestion` or `🔵 Nit`, plus a summary.
+   All review conversations must be resolved, and the branch must be up to date with `main`.
 5. Merge with **squash**, so each pull request becomes one commit on `main`.
 
 ### Protection rules
