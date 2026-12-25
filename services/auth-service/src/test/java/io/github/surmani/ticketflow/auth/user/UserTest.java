@@ -53,4 +53,12 @@ class UserTest {
         user.revokeRole(Role.CUSTOMER);
         assertThat(user.getRoles()).containsExactly(Role.ORGANIZER);
     }
+
+    @Test
+    void cannotRevokeTheLastRole() {
+        User user = User.register("lucas@example.com", HASH);
+
+        assertThatThrownBy(() -> user.revokeRole(Role.CUSTOMER)).isInstanceOf(IllegalStateException.class);
+        assertThat(user.getRoles()).containsExactly(Role.CUSTOMER);
+    }
 }

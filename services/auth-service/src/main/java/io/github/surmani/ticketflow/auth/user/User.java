@@ -118,8 +118,15 @@ public class User {
         roles.add(Objects.requireNonNull(role, "role must not be null"));
     }
 
-    /** Revokes a role from the user. */
+    /**
+     * Revokes a role from the user.
+     *
+     * @throws IllegalStateException if it is the user's last role: every account must keep at least one role
+     */
     public void revokeRole(Role role) {
+        if (roles.contains(role) && roles.size() == 1) {
+            throw new IllegalStateException("a user must keep at least one role");
+        }
         roles.remove(role);
     }
 
@@ -160,12 +167,14 @@ public class User {
         if (!(other instanceof User user)) {
             return false;
         }
-        return id != null && id.equals(user.id);
+        // Uses the getter, so it also works when 'other' is a Hibernate lazy proxy.
+        return id != null && id.equals(user.getId());
     }
 
+    /** Constant, so the hash does not change when the id is assigned or when comparing with a Hibernate proxy. */
     @Override
     public int hashCode() {
-        return getClass().hashCode();
+        return User.class.hashCode();
     }
 
     /** Never includes the password hash or the e-mail, so a logged user does not leak personal data. */

@@ -89,14 +89,13 @@ Versions follow [Semantic Versioning](https://semver.org/) and are calculated fr
 | `fix:` | patch (0.1.0 → 0.1.1) | patch |
 | `feat:` | minor (0.1.0 → 0.2.0) | minor |
 | `feat!:` or `BREAKING CHANGE:` | minor | major |
-| other types | patch, listed in the changelog | patch |
+| other types | no release on their own, listed in the changelog | same |
 
 ## Releases
 [release-please](https://github.com/googleapis/release-please) runs on every push to `main` and keeps a
 release PR (`chore(main): release x.y.z`) up to date with the next version and the changelog.
 Merging that PR creates the Git tag, the GitHub Release, updates `CHANGELOG.md` and sets the Maven version.
-The release PR stays open and accumulates changes; it is merged only at the end of a milestone,
-so each milestone ends with one release.
+Each milestone ends with a release.
 
 To force a specific version (only needed when the commits would not produce the desired one, as for the
 first release `v0.1.0`, whose commits are all `chore`/`ci`/`docs`), set `"release-as"` in

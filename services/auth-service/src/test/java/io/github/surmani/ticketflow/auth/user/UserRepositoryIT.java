@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.surmani.ticketflow.auth.support.PostgresTestcontainer;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,6 +28,9 @@ class UserRepositoryIT {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private TestEntityManager entityManager;
+
     @Test
     void savesUserWithGeneratedIdRolesAndTimestamps() {
         User saved = users.saveAndFlush(User.register("Lucas@Example.com", HASH));
@@ -38,6 +43,17 @@ class UserRepositoryIT {
         assertThat(found.getEmail()).isEqualTo("lucas@example.com");
         assertThat(found.getRoles()).containsExactly(Role.CUSTOMER);
         assertThat(found.getStatus()).isEqualTo(UserStatus.PENDING_VERIFICATION);
+    }
+
+    @Test
+    void equalsWorksWithHibernateProxies() {
+        User saved = users.saveAndFlush(User.register("lucas@example.com", HASH));
+        entityManager.clear();
+
+        User proxy = users.getReferenceById(saved.getId());
+
+        assertThat(saved).isEqualTo(proxy).hasSameHashCodeAs(proxy);
+        assertThat(Set.of(saved)).contains(proxy);
     }
 
     @Test
