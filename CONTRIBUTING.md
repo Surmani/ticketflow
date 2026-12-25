@@ -97,6 +97,11 @@ release PR (`chore(main): release x.y.z`) up to date with the next version and t
 Merging that PR creates the Git tag, the GitHub Release, updates `CHANGELOG.md` and sets the Maven version.
 Each milestone ends with a release.
 
+To force a specific version (only needed when the commits would not produce the desired one, as for the
+first release `v0.1.0`, whose commits are all `chore`/`ci`/`docs`), set `"release-as"` in
+`release-please-config.json`. **Remove it in a follow-up PR right after that release merges**, otherwise
+every later release PR keeps proposing the same version.
+
 The release PR is opened with `RELEASE_PLEASE_TOKEN`, a fine-grained personal access token, because PRs
 opened with the default `GITHUB_TOKEN` do not trigger the required checks. Create it at
 *GitHub → Settings → Developer settings → Fine-grained tokens* with:
