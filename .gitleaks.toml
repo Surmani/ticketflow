@@ -1,12 +1,8 @@
 # Gitleaks configuration: https://github.com/gitleaks/gitleaks
 # Uses all built-in rules (API keys, tokens, private keys, cloud credentials, ...).
+# No file is excluded from scanning: .env.example is scanned too, because it is the file
+# most likely to receive a real value by mistake.
 title = "TicketFlow gitleaks config"
 
 [extend]
 useDefault = true
-
-[allowlist]
-description = "Files that only contain placeholders"
-paths = [
-  '''\.env\.example$''',
-]

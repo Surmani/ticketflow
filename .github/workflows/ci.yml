@@ -66,9 +66,10 @@ jobs:
           persist-credentials: false
 
       # Scans every commit in the history, not only the latest files.
-      # Image pinned by digest; findings are redacted so the log never shows a secret.
+      # Image pinned by digest, repository mounted read-only, no network access,
+      # and findings redacted so the log never shows a secret.
       - name: Scan for secrets with gitleaks
         run: |
-          docker run --rm -v "$PWD:/repo" -w /repo \
+          docker run --rm --network none -v "$PWD:/repo:ro" -w /repo \
             zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             git --redact --no-banner --verbose --config .gitleaks.toml .

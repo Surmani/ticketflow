@@ -1,6 +1,6 @@
 # Reviewed false positives (fingerprint = commit:file:rule:line).
-# Add an entry only after confirming the finding is NOT a real secret.
+# Add an entry only after confirming the finding is NOT a real secret,
+# and always use the full fingerprint (with the commit) so new findings are never hidden.
 
 # README prose "refresh-token rotation" matched the generic-api-key rule
 7feb98e2f6c9ee81287de518ad400799e9750f52:README.md:generic-api-key:22
-README.md:generic-api-key:22
