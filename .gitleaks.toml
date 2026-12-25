@@ -1,0 +1,12 @@
+# Gitleaks configuration: https://github.com/gitleaks/gitleaks
+# Uses all built-in rules (API keys, tokens, private keys, cloud credentials, ...).
+title = "TicketFlow gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Files that only contain placeholders"
+paths = [
+  '''\.env\.example$''',
+]

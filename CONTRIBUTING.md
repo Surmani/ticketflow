@@ -5,6 +5,13 @@
 - Docker (for the local infrastructure)
 - No Maven installation needed: use the wrapper (`./mvnw` on Linux/macOS/WSL, `.\mvnw.cmd` on Windows)
 
+## First-time setup
+Enable the Git hooks, which block commits containing secrets (requires [gitleaks](https://github.com/gitleaks/gitleaks#installing)):
+```bash
+# Windows: winget install --id Gitleaks.Gitleaks   |   macOS: brew install gitleaks
+git config core.hooksPath .githooks
+```
+
 ## Build
 ```bash
 ./mvnw verify
@@ -49,6 +56,7 @@ Every push and every pull request to `main` runs the [CI workflow](.github/workf
    | Check | Workflow |
    |-------|----------|
    | `Build and test` | [CI](.github/workflows/ci.yml) |
+   | `Secret scan` | [CI](.github/workflows/ci.yml): gitleaks over the full Git history |
    | `Analyze (java-kotlin)` | [CodeQL](.github/workflows/codeql.yml) |
    | `Pull request conventions` | [PR checks](.github/workflows/pr-checks.yml): branch name and linked issue |
    | `AI review` | [AI review](.github/workflows/ai-review.yml): automated code review following [REVIEW.md](REVIEW.md) |

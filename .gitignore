@@ -8,6 +8,13 @@
 *.pfx
 *.jks
 *.keystore
+*.crt
+*.cer
+id_rsa*
+id_ed25519*
+credentials.json
+service-account*.json
+.aws/
 secrets/
 
 # ---- Terraform ----
