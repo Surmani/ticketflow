@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.1](https://github.com/Surmani/ticketflow/compare/v0.1.0...v0.1.1) (2026-12-25)
+
+
+### Build
+
+* **deps:** bump the maven-minor-and-patch group across 1 directory with 2 updates ([#61](https://github.com/Surmani/ticketflow/issues/61)) ([968e49c](https://github.com/Surmani/ticketflow/commit/968e49c28a2ed79fea984da04057c72d02f8b6a8))
+
+
+### Continuous Integration
+
+* **deps:** Bump the github-actions group across 1 directory with 3 updates ([#57](https://github.com/Surmani/ticketflow/issues/57)) ([cdfb721](https://github.com/Surmani/ticketflow/commit/cdfb721ceda5c980adbeea022be9a8fdc624b928))
+
+
+### Chores
+
+* remove release-as now that v0.1.0 is released ([#60](https://github.com/Surmani/ticketflow/issues/60)) ([342e087](https://github.com/Surmani/ticketflow/commit/342e087baf886e9a5625d4beaabc365e48484b6c)), refs [#10](https://github.com/Surmani/ticketflow/issues/10)
+
 ## 0.1.0 (2026-12-25)
 
 
