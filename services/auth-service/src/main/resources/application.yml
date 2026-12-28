@@ -1,0 +1,40 @@
+# auth-service configuration.
+# Credentials come only from environment variables: there are no default passwords here.
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: ${AUTH_DB_URL:jdbc:postgresql://localhost:5432/auth_db}
+    username: ${AUTH_DB_USERNAME:auth_service}
+    password: ${AUTH_DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        # Keep values (such as a duplicated e-mail) out of SQL exception messages and logs.
+        logServerErrorDetail: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      # The schema is owned by Flyway; Hibernate only checks that the mapping matches it.
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+
+server:
+  port: ${AUTH_SERVICE_PORT:8081}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    # Never log SQL bind parameters: they would include password hashes and personal data.
+    org.hibernate.orm.jdbc.bind: OFF
