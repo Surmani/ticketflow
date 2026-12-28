@@ -17,6 +17,8 @@ User accounts, authentication and authorization for TicketFlow.
 - `202 Accepted` with the same body whether the e-mail is new or already registered, so the API does not reveal
   which e-mails have an account (user enumeration). The password is hashed in both cases, so the response time is
   the same too.
+- `429 Too Many Requests` with `Retry-After` when too many passwords are being hashed at the same time
+  (`auth.password-hashing.max-concurrent`, default: number of CPUs). Per-client rate limiting comes with #16.
 - `400 Bad Request` as `application/problem+json` (RFC 9457), listing the invalid fields without echoing their values:
 ```json
 { "status": 400, "title": "Invalid request", "detail": "The request has invalid fields.",
@@ -36,8 +38,11 @@ passwords ([source](src/main/resources/security/README.md)). No composition rule
   parallelism 1, 16-byte salt), behind a `DelegatingPasswordEncoder` (`{argon2id}` prefix) so the algorithm can be
   upgraded later without breaking existing accounts.
 - Neither the hash, the password nor the e-mail appear in `toString()` of the entity or of the request, or in logs.
+- At most `auth.password-hashing.max-concurrent` Argon2id hashes run at once, so a burst of public requests cannot
+  exhaust CPU and memory.
 - Every endpoint requires authentication unless it is explicitly public (register, health, info). The API is
-  stateless (no cookies or sessions), so CSRF, form login and HTTP Basic are disabled.
+  stateless (no cookies or sessions), so CSRF, form login and HTTP Basic are disabled. CSRF attacks rely on the
+  browser sending credentials automatically (cookies); bearer tokens are never sent automatically.
 - SQL bind parameters are never logged, and PostgreSQL error details (which can contain values) are kept out of exceptions.
 - The database password has no default value: it comes only from the `AUTH_DB_PASSWORD` environment variable.
 - Hibernate never changes the schema (`ddl-auto: validate`); only Flyway migrations do.

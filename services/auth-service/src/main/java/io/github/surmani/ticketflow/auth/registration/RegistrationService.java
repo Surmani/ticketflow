@@ -1,5 +1,6 @@
 package io.github.surmani.ticketflow.auth.registration;
 
+import io.github.surmani.ticketflow.auth.security.PasswordHashingLimiter;
 import io.github.surmani.ticketflow.auth.user.User;
 import io.github.surmani.ticketflow.auth.user.UserRepository;
 import org.slf4j.Logger;
@@ -22,10 +23,13 @@ public class RegistrationService {
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordHashingLimiter hashingLimiter;
 
-    public RegistrationService(UserRepository users, PasswordEncoder passwordEncoder) {
+    public RegistrationService(
+            UserRepository users, PasswordEncoder passwordEncoder, PasswordHashingLimiter hashingLimiter) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
+        this.hashingLimiter = hashingLimiter;
     }
 
     /**
@@ -34,9 +38,10 @@ public class RegistrationService {
      * @param email the e-mail, in any case
      * @param rawPassword the plain-text password, already checked against the password policy; it is hashed here and
      *     never stored or logged
+     * @throws PasswordHashingLimiter.HashingCapacityExceededException if the service is too busy (HTTP 429)
      */
     public void register(String email, String rawPassword) {
-        String passwordHash = passwordEncoder.encode(rawPassword);
+        String passwordHash = hashingLimiter.run(() -> passwordEncoder.encode(rawPassword));
         if (users.existsByEmail(email)) {
             LOG.info("Registration ignored: e-mail already registered");
             return;

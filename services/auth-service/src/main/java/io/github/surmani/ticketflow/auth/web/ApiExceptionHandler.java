@@ -1,5 +1,6 @@
 package io.github.surmani.ticketflow.auth.web;
 
+import io.github.surmani.ticketflow.auth.security.PasswordHashingLimiter.HashingCapacityExceededException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -45,9 +48,27 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, problem, headers, HttpStatus.BAD_REQUEST, request);
     }
 
-    /** Unexpected errors: logged on the server, answered with a generic message that reveals no internals. */
+    /** The service is busy hashing passwords: the client should retry a bit later. */
+    @ExceptionHandler(HashingCapacityExceededException.class)
+    ResponseEntity<ProblemDetail> handleHashingCapacityExceeded() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.TOO_MANY_REQUESTS, "The service is busy. Please try again in a few seconds.");
+        problem.setTitle("Too many requests");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, "5")
+                .body(problem);
+    }
+
+    /**
+     * Unexpected errors: logged on the server, answered with a generic message that reveals no internals.
+     *
+     * <p>Security exceptions are rethrown, so Spring Security still answers them with 401 or 403 instead of 500.
+     */
     @ExceptionHandler(Exception.class)
-    ProblemDetail handleUnexpected(Exception ex) {
+    ProblemDetail handleUnexpected(Exception ex) throws Exception {
+        if (ex instanceof AccessDeniedException || ex instanceof AuthenticationException) {
+            throw ex;
+        }
         LOG.error("Unexpected error", ex);
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred. Please try again later.");
