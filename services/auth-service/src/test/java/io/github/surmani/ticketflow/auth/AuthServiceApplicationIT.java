@@ -2,18 +2,13 @@ package io.github.surmani.ticketflow.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.surmani.ticketflow.auth.support.PostgresTestcontainer;
+import io.github.surmani.ticketflow.auth.support.AuthServiceIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /** Starts the whole service against a real PostgreSQL and checks the public endpoints. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(PostgresTestcontainer.class)
+@AuthServiceIntegrationTest
 class AuthServiceApplicationIT {
 
     @Autowired

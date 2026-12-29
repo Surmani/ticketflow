@@ -25,13 +25,43 @@ User accounts, authentication and authorization for TicketFlow.
   "errors": [ { "field": "password", "message": "is too common or has appeared in a data breach" } ] }
 ```
 
+A new account receives a verification e-mail. If the e-mail already has an account, its owner receives a
+notice instead ("someone tried to sign up with your e-mail"). Both are sent in the background after the database
+commit, so they do not change the response or its timing.
+
+### `POST /api/v1/auth/verify-email`
+```json
+{ "token": "<token from the link>" }
+```
+The link in the e-mail points to the frontend: `http://localhost:4200/verify-email#token=...`. The token is in the URL
+fragment (`#`), which browsers never send to a server, and the frontend sends it in this POST body (a GET link
+would leave it in access logs and could be used up by e-mail link scanners).
+- `204 No Content`: the account is now `ACTIVE`.
+- `400 Bad Request`: same answer for an unknown, malformed, expired or already used token.
+
+### `POST /api/v1/auth/verify-email/resend`
+```json
+{ "email": "ana@example.com" }
+```
+Sends a new link to an account that is still pending and invalidates the previous links. Always `202` with the same
+body, whether or not the e-mail has a pending account.
+
 **Password policy** (NIST SP 800-63B): 12 to 128 characters, and not in a list of about 47,000 common and breached
 passwords ([source](src/main/resources/security/README.md)). No composition rules such as "one symbol".
+
+## E-mail verification tokens
+- 32 bytes from `SecureRandom` (256 bits), URL-safe Base64.
+- Only the **SHA-256 hash** is stored (`email_verification_tokens`), so a database leak does not reveal usable links.
+  A fast hash is enough here because the token is fully random and cannot be guessed.
+- Valid for **24 hours** (`auth.verification.token-validity`), **single use**, locked while being used so two
+  concurrent requests cannot both use it. Issuing a new one invalidates the previous ones.
+- Only `ACTIVE` accounts can log in; an old link never re-activates a `LOCKED` or `DISABLED` account.
 
 ## Data model
 - **users**: `id` (UUID v7), `email` (unique ignoring case, stored in lower case), `password_hash`,
   `status` (`PENDING_VERIFICATION`, `ACTIVE`, `LOCKED`, `DISABLED`), `created_at`, `updated_at`, `version`
 - **user_roles**: `CUSTOMER`, `ORGANIZER`, `ADMIN`
+- **email_verification_tokens**: `user_id`, `token_hash` (SHA-256), `expires_at`, `used_at`
 
 ## Security
 - Passwords are stored **only as a one-way hash**: Argon2id with the OWASP parameters (19 MiB, 2 iterations,
@@ -63,10 +93,12 @@ Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object { $k,
 .\mvnw -pl services/auth-service -am spring-boot:run
 ```
 
-Then open http://localhost:8081/actuator/health.
+Then open http://localhost:8081/actuator/health. E-mails sent by the service appear in Mailpit at
+http://localhost:8025 (start it with `docker compose up -d postgres mailpit`).
 
 ## Tests
 ```bash
 ./mvnw -pl services/auth-service -am verify
 ```
-Integration tests (`*IT`) start a real PostgreSQL with Testcontainers, so Docker must be running.
+Integration tests (`*IT`) start a real PostgreSQL and a real SMTP server (Mailpit) with Testcontainers, so Docker
+must be running.

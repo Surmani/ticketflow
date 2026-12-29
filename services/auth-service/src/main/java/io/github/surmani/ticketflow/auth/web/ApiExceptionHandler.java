@@ -1,6 +1,7 @@
 package io.github.surmani.ticketflow.auth.web;
 
 import io.github.surmani.ticketflow.auth.security.PasswordHashingLimiter.HashingCapacityExceededException;
+import io.github.surmani.ticketflow.auth.verification.InvalidVerificationTokenException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .toList();
         problem.setProperty("errors", errors);
         return handleExceptionInternal(ex, problem, headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    /** Same answer for unknown, malformed, expired or used tokens, so tokens cannot be probed. */
+    @ExceptionHandler(InvalidVerificationTokenException.class)
+    ProblemDetail handleInvalidVerificationToken() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "The verification link is invalid or has expired. Request a new one.");
+        problem.setTitle("Invalid verification link");
+        return problem;
     }
 
     /** The service is busy hashing passwords: the client should retry a bit later. */

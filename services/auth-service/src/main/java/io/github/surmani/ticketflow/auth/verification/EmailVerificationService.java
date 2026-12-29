@@ -1,0 +1,92 @@
+package io.github.surmani.ticketflow.auth.verification;
+
+import io.github.surmani.ticketflow.auth.mail.VerificationEmailRequested;
+import io.github.surmani.ticketflow.auth.user.User;
+import io.github.surmani.ticketflow.auth.user.UserRepository;
+import io.github.surmani.ticketflow.auth.user.UserStatus;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Issues and checks e-mail verification tokens. */
+@Service
+public class EmailVerificationService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(EmailVerificationService.class);
+
+    private final EmailVerificationTokenRepository tokens;
+    private final UserRepository users;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
+    private final Duration tokenValidity;
+
+    EmailVerificationService(
+            EmailVerificationTokenRepository tokens,
+            UserRepository users,
+            ApplicationEventPublisher events,
+            Clock clock,
+            @Value("${auth.verification.token-validity}") Duration tokenValidity) {
+        this.tokens = tokens;
+        this.users = users;
+        this.events = events;
+        this.clock = clock;
+        this.tokenValidity = tokenValidity;
+    }
+
+    /**
+     * Issues a new token for a pending account, invalidating the previous ones, and requests the verification e-mail.
+     * The e-mail is sent after the surrounding transaction commits.
+     */
+    @Transactional
+    public void issueToken(User user) {
+        Instant now = clock.instant();
+        tokens.invalidateUnusedTokens(user.getId(), now);
+        String token = VerificationTokens.generate();
+        tokens.save(new EmailVerificationToken(user, VerificationTokens.hash(token), now, now.plus(tokenValidity)));
+        events.publishEvent(new VerificationEmailRequested(user.getEmail(), token));
+    }
+
+    /**
+     * Sends a new verification link if the e-mail belongs to an account that is still pending. Does nothing otherwise,
+     * so the caller cannot tell which e-mails are registered.
+     */
+    @Transactional
+    public void resend(String email) {
+        users.findByEmail(email)
+                .filter(user -> user.getStatus() == UserStatus.PENDING_VERIFICATION)
+                .ifPresent(this::issueToken);
+    }
+
+    /**
+     * Activates the account that owns the token, and uses up the token.
+     *
+     * @throws InvalidVerificationTokenException if the token is malformed, unknown, expired or already used, or the
+     *     account is not pending verification
+     */
+    @Transactional(noRollbackFor = InvalidVerificationTokenException.class)
+    public void verify(String token) {
+        if (!VerificationTokens.hasValidFormat(token)) {
+            throw new InvalidVerificationTokenException();
+        }
+        EmailVerificationToken verification = tokens.findByTokenHashForUpdate(VerificationTokens.hash(token))
+                .orElseThrow(InvalidVerificationTokenException::new);
+        Instant now = clock.instant();
+        if (!verification.isUsable(now)) {
+            throw new InvalidVerificationTokenException();
+        }
+        verification.markUsed(now);
+        User user = verification.getUser();
+        if (user.getStatus() != UserStatus.PENDING_VERIFICATION) {
+            // A locked or disabled account must not be re-activated by an old link.
+            throw new InvalidVerificationTokenException();
+        }
+        user.changeStatus(UserStatus.ACTIVE);
+        LOG.info("E-mail verified: userId={}", user.getId());
+    }
+}
