@@ -125,6 +125,11 @@ passwords ([source](src/main/resources/security/README.md)). No composition rule
 - Rate limited: 5 requests per 15 minutes per IP and 3 per e-mail for `forgot`; `reset` shares the token endpoints'
   limit.
 
+## Expired token cleanup
+Every night (03:17 UTC, `auth.token-cleanup.cron`), verification, password reset and refresh tokens that expired more
+than 7 days ago (`auth.token-cleanup.retention`) are deleted, so the tables do not grow forever and token history is
+not kept longer than needed. Every instance runs it; the deletes are idempotent.
+
 ## Brute-force protection
 State lives in Redis (Bucket4j token buckets), so the limits hold across every instance of the service.
 

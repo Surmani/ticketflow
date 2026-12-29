@@ -65,6 +65,10 @@ auth:
     ephemeral-key: ${AUTH_JWT_EPHEMERAL_KEY:false}
   refresh-token:
     ttl: 7d
+  # Deletes verification, reset and refresh tokens this long after they expired, every night at 03:17 UTC.
+  token-cleanup:
+    retention: 7d
+    cron: "0 17 3 * * *"
   # Brute-force protection (Redis + Bucket4j). Requests refill gradually over the period.
   rate-limit:
     login-per-ip: { requests: 20, period: 1m }
