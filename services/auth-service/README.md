@@ -73,6 +73,21 @@ Ends that session (device). Always `204`, also for an unknown or already revoked
 ### `POST /api/v1/auth/logout-all`
 Requires `Authorization: Bearer <accessToken>`. Ends every session of the user ("log out from all devices"). `204`.
 
+### `POST /api/v1/auth/password/forgot`
+```json
+{ "email": "ana@example.com" }
+```
+Always `202` with the same body, whether or not the e-mail has an account. If it belongs to an **active** account, a
+reset link is e-mailed (in the background, so the response time is the same too).
+
+### `POST /api/v1/auth/password/reset`
+```json
+{ "token": "<token from the e-mail link>", "newPassword": "<new password>" }
+```
+- `204`: password changed, **every session ended** (refresh tokens revoked), and a "password changed" notice e-mailed.
+- `400 Invalid reset link`: same answer for unknown, expired, used or malformed tokens, or an account that is no
+  longer active. `400` with `errors` if the new password breaks the password policy (the link still works then).
+
 ### `GET /api/v1/users/me`
 Requires `Authorization: Bearer <accessToken>`. Returns the account of the token's user; `401` without a valid token,
 `403` if the account is no longer active.
@@ -97,6 +112,24 @@ passwords ([source](src/main/resources/security/README.md)). No composition rule
 - **Key rotation (planned):** consumers may cache the JWKS for 15 minutes and tokens live 15 minutes, so a new key
   must be published next to the previous public key for at least 30 minutes before the old one is removed.
 
+## Password reset
+- Token: 256 bits from `SecureRandom`, sent in the URL fragment (`/reset-password#token=...`), so it never reaches
+  server logs or `Referer` headers. Only its **SHA-256 hash** is stored (`password_reset_tokens`).
+- **Single use**, valid **30 minutes** (`auth.password-reset.token-validity`). A new request invalidates older links.
+- Only **active** accounts get a link: a pending account verifies its e-mail first, and a locked or disabled account
+  cannot be reopened through a reset.
+- An invalid token is rejected before the new password is hashed, so it costs no Argon2id work. The token row is
+  locked while it is used, so a link works once even with concurrent requests.
+- After a reset, every refresh token is revoked. Access tokens already issued expire within 15 minutes (see the
+  revocation window).
+- Rate limited: 5 requests per 15 minutes per IP and 3 per e-mail for `forgot`; `reset` shares the token endpoints'
+  limit.
+
+## Expired token cleanup
+Every night (03:17 UTC, `auth.token-cleanup.cron`), verification, password reset and refresh tokens that expired more
+than 7 days ago (`auth.token-cleanup.retention`) are deleted, so the tables do not grow forever and token history is
+not kept longer than needed. Every instance runs it; the deletes are idempotent.
+
 ## Brute-force protection
 State lives in Redis (Bucket4j token buckets), so the limits hold across every instance of the service.
 
@@ -105,7 +138,8 @@ State lives in Redis (Bucket4j token buckets), so the limits hold across every i
 | `POST /login` | 20 per minute per IP, and 10 per 15 minutes per e-mail (from any IP) |
 | `POST /register` | 10 per hour per IP |
 | `POST /verify-email/resend` | 5 per 15 minutes per IP, and 3 per 15 minutes per e-mail |
-| `POST /refresh`, `/logout`, `/verify-email` | 60 per minute per IP |
+| `POST /password/forgot` | 5 per 15 minutes per IP, and 3 per 15 minutes per e-mail |
+| `POST /refresh`, `/logout`, `/verify-email`, `/password/reset` | 60 per minute per IP |
 
 - Over the limit: `429 Too many requests` with `Retry-After` (seconds).
 - **Temporary lockout:** after **5 failed logins** for an e-mail within 15 minutes, that e-mail cannot log in for
@@ -172,6 +206,7 @@ Without either setting, the service refuses to start.
   `status` (`PENDING_VERIFICATION`, `ACTIVE`, `LOCKED`, `DISABLED`), `created_at`, `updated_at`, `version`
 - **user_roles**: `CUSTOMER`, `ORGANIZER`, `ADMIN`
 - **email_verification_tokens**: `user_id`, `token_hash` (SHA-256), `expires_at`, `used_at`
+- **password_reset_tokens**: `user_id`, `token_hash` (SHA-256), `expires_at`, `used_at`
 - **refresh_tokens**: `user_id`, `family_id`, `token_hash` (SHA-256), `expires_at`, `replaced_at`, `revoked_at`
 
 ## Security

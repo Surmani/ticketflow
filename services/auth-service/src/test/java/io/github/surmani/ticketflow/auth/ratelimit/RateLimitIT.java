@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
             "auth.rate-limit.register-per-ip.requests=2",
             "auth.rate-limit.resend-per-ip.requests=10",
             "auth.rate-limit.resend-per-account.requests=2",
+            "auth.rate-limit.password-reset-per-account.requests=2",
             "auth.rate-limit.token-per-ip.requests=3",
             "auth.rate-limit.lockout.max-failures=3"
         })
@@ -142,6 +143,16 @@ class RateLimitIT {
             assertThat(resend(email, freshIp())).hasStatus(202);
             assertThat(resend(email, freshIp())).hasStatus(202);
             assertThat(resend(email, freshIp())).hasStatus(429);
+        }
+    }
+
+    @Test
+    void forgotPasswordIsLimitedPerEmailWhetherOrNotItExists() {
+        for (String email : Set.of(EMAIL, "nobody@example.com")) {
+            String body = "{\"email\":\"" + email + "\"}";
+            assertThat(post("/api/v1/auth/password/forgot", body, freshIp())).hasStatus(202);
+            assertThat(post("/api/v1/auth/password/forgot", body, freshIp())).hasStatus(202);
+            assertThat(post("/api/v1/auth/password/forgot", body, freshIp())).hasStatus(429);
         }
     }
 

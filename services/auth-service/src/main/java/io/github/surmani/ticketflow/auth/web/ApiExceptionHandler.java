@@ -1,6 +1,7 @@
 package io.github.surmani.ticketflow.auth.web;
 
 import io.github.surmani.ticketflow.auth.login.LoginFailedException;
+import io.github.surmani.ticketflow.auth.passwordreset.InvalidPasswordResetTokenException;
 import io.github.surmani.ticketflow.auth.ratelimit.RateLimitExceededException;
 import io.github.surmani.ticketflow.auth.security.PasswordHashingLimiter.HashingCapacityExceededException;
 import io.github.surmani.ticketflow.auth.session.InvalidRefreshTokenException;
@@ -98,6 +99,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST, "The verification link is invalid or has expired. Request a new one.");
         problem.setTitle("Invalid verification link");
+        return problem;
+    }
+
+    /** Same answer for every unusable reset link: the user asks for a new one. */
+    @ExceptionHandler(InvalidPasswordResetTokenException.class)
+    ProblemDetail handleInvalidPasswordResetToken() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "This reset link is invalid, expired or was already used. Please ask for a new one.");
+        problem.setTitle("Invalid reset link");
         return problem;
     }
 

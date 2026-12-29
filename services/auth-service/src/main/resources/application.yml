@@ -50,6 +50,10 @@ auth:
     # Frontend page that reads the token from the URL fragment (#token=...) and sends it to the API
     link-base-url: ${AUTH_VERIFICATION_LINK_BASE_URL:http://localhost:4200/verify-email}
   login-url: ${AUTH_LOGIN_URL:http://localhost:4200/login}
+  password-reset:
+    token-validity: 30m
+    # Frontend page that reads the token from the URL fragment (#token=...) and sends it with the new password
+    link-base-url: ${AUTH_PASSWORD_RESET_LINK_BASE_URL:http://localhost:4200/reset-password}
   jwt:
     issuer: ${AUTH_JWT_ISSUER:http://localhost:8081}
     audience: ticketflow
@@ -61,6 +65,10 @@ auth:
     ephemeral-key: ${AUTH_JWT_EPHEMERAL_KEY:false}
   refresh-token:
     ttl: 7d
+  # Deletes verification, reset and refresh tokens this long after they expired, every night at 03:17 UTC.
+  token-cleanup:
+    retention: 7d
+    cron: "0 17 3 * * *"
   # Brute-force protection (Redis + Bucket4j). Requests refill gradually over the period.
   rate-limit:
     login-per-ip: { requests: 20, period: 1m }
@@ -68,6 +76,8 @@ auth:
     register-per-ip: { requests: 10, period: 1h }
     resend-per-ip: { requests: 5, period: 15m }
     resend-per-account: { requests: 3, period: 15m }
+    password-reset-per-ip: { requests: 5, period: 15m }
+    password-reset-per-account: { requests: 3, period: 15m }
     token-per-ip: { requests: 60, period: 1m }
     lockout:
       max-failures: 5

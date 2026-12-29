@@ -25,6 +25,8 @@ import org.springframework.context.annotation.Import;
             "auth.rate-limit.register-per-ip.requests=100000",
             "auth.rate-limit.resend-per-ip.requests=100000",
             "auth.rate-limit.resend-per-account.requests=100000",
+            "auth.rate-limit.password-reset-per-ip.requests=100000",
+            "auth.rate-limit.password-reset-per-account.requests=100000",
             "auth.rate-limit.token-per-ip.requests=100000",
             "auth.rate-limit.lockout.max-failures=100000"
         })

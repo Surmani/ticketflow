@@ -35,7 +35,9 @@ public class SecurityConfig {
                                 "/api/v1/auth/refresh",
                                 "/api/v1/auth/logout",
                                 "/api/v1/auth/verify-email",
-                                "/api/v1/auth/verify-email/resend")
+                                "/api/v1/auth/verify-email/resend",
+                                "/api/v1/auth/password/forgot",
+                                "/api/v1/auth/password/reset")
                         .permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,

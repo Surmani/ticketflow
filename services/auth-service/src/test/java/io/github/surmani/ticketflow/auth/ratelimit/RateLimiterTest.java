@@ -32,6 +32,8 @@ class RateLimiterTest {
             ONE_PER_MINUTE,
             ONE_PER_MINUTE,
             ONE_PER_MINUTE,
+            ONE_PER_MINUTE,
+            ONE_PER_MINUTE,
             new Lockout(1, Duration.ofMinutes(1), Duration.ofMinutes(1)));
 
     @Test
