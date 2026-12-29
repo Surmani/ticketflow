@@ -7,7 +7,13 @@ import io.github.surmani.ticketflow.auth.support.AuthServiceIntegrationTest;
 import io.github.surmani.ticketflow.auth.support.Mailpit;
 import io.github.surmani.ticketflow.auth.user.UserRepository;
 import io.github.surmani.ticketflow.auth.user.UserStatus;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +46,9 @@ class EmailVerificationIT {
 
     @Autowired
     private Mailpit mailpit;
+
+    @Autowired
+    private EmailVerificationService verificationService;
 
     @BeforeEach
     void cleanDatabaseAndMailbox() {
@@ -134,8 +143,30 @@ class EmailVerificationIT {
         assertThat(unknown).hasStatus(202);
         assertThat(active.getResponse().getContentAsByteArray())
                 .isEqualTo(unknown.getResponse().getContentAsByteArray());
-        assertThat(mailpit.messagesTo("nobody@example.com")).isEmpty();
-        assertThat(mailpit.messagesTo(EMAIL)).hasSize(1);
+        // Resends run in the background: make sure no e-mail shows up for a while.
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(3)).untilAsserted(() -> {
+            assertThat(mailpit.messagesTo("nobody@example.com")).isEmpty();
+            assertThat(mailpit.messagesTo(EMAIL)).hasSize(1);
+        });
+    }
+
+    @Test
+    void concurrentResendsLeaveOnlyOneValidToken() throws Exception {
+        registerAndReadToken();
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(8)) {
+            List<Future<?>> calls = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                calls.add(executor.submit(() -> verificationService.resendNow(EMAIL)));
+            }
+            for (Future<?> call : calls) {
+                call.get(10, TimeUnit.SECONDS);
+            }
+        }
+
+        Integer valid = jdbc.queryForObject(
+                "select count(*) from email_verification_tokens where used_at is null", Integer.class);
+        assertThat(valid).isEqualTo(1);
     }
 
     private String registerAndReadToken() {

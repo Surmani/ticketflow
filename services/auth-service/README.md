@@ -44,7 +44,8 @@ would leave it in access logs and could be used up by e-mail link scanners).
 { "email": "ana@example.com" }
 ```
 Sends a new link to an account that is still pending and invalidates the previous links. Always `202` with the same
-body, whether or not the e-mail has a pending account.
+body, whether or not the e-mail has a pending account. The lookup runs in the background, so the response time is
+the same too.
 
 **Password policy** (NIST SP 800-63B): 12 to 128 characters, and not in a list of about 47,000 common and breached
 passwords ([source](src/main/resources/security/README.md)). No composition rules such as "one symbol".
@@ -55,6 +56,8 @@ passwords ([source](src/main/resources/security/README.md)). No composition rule
   A fast hash is enough here because the token is fully random and cannot be guessed.
 - Valid for **24 hours** (`auth.verification.token-validity`), **single use**, locked while being used so two
   concurrent requests cannot both use it. Issuing a new one invalidates the previous ones.
+- SMTP: `MAIL_STARTTLS=true` is required for any real relay (TLS mandatory, no plain-text fallback). It is off
+  by default only because the local Mailpit has no TLS.
 - Only `ACTIVE` accounts can log in; an old link never re-activates a `LOCKED` or `DISABLED` account.
 
 ## Data model

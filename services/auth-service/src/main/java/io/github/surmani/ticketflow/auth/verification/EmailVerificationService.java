@@ -45,6 +45,8 @@ public class EmailVerificationService {
      */
     @Transactional
     public void issueToken(User user) {
+        // Locks the account row, so concurrent requests for the same user cannot leave two valid tokens.
+        users.findByIdForUpdate(user.getId()).orElseThrow();
         Instant now = clock.instant();
         tokens.invalidateUnusedTokens(user.getId(), now);
         String token = VerificationTokens.generate();
@@ -53,11 +55,19 @@ public class EmailVerificationService {
     }
 
     /**
-     * Sends a new verification link if the e-mail belongs to an account that is still pending. Does nothing otherwise,
-     * so the caller cannot tell which e-mails are registered.
+     * Requests a new verification link for an e-mail. The lookup and the new token happen in the background, so the
+     * request takes the same time whether or not the e-mail has a pending account.
+     */
+    public void resend(String email) {
+        events.publishEvent(new VerificationResendRequested(User.normalizeEmail(email)));
+    }
+
+    /**
+     * Issues a new link if the e-mail belongs to an account that is still pending; does nothing otherwise. Called in
+     * the background by {@link VerificationResendListener}.
      */
     @Transactional
-    public void resend(String email) {
+    public void resendNow(String email) {
         users.findByEmail(email)
                 .filter(user -> user.getStatus() == UserStatus.PENDING_VERIFICATION)
                 .ifPresent(this::issueToken);
