@@ -18,6 +18,15 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
+  data:
+    redis:
+      # Locally, the Redis of docker-compose.yml. No default password: it comes from REDIS_PASSWORD (.env).
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      # Fail fast: if Redis is slow or down, rate limiting is skipped instead of holding the request.
+      timeout: 1s
+      connect-timeout: 2s
   mail:
     # Locally, Mailpit (docker-compose.yml) catches every e-mail: http://localhost:8025
     host: ${MAIL_HOST:localhost}
@@ -52,6 +61,18 @@ auth:
     ephemeral-key: ${AUTH_JWT_EPHEMERAL_KEY:false}
   refresh-token:
     ttl: 7d
+  # Brute-force protection (Redis + Bucket4j). Requests refill gradually over the period.
+  rate-limit:
+    login-per-ip: { requests: 20, period: 1m }
+    login-per-account: { requests: 10, period: 15m }
+    register-per-ip: { requests: 10, period: 1h }
+    resend-per-ip: { requests: 5, period: 15m }
+    resend-per-account: { requests: 3, period: 15m }
+    token-per-ip: { requests: 60, period: 1m }
+    lockout:
+      max-failures: 5
+      window: 15m
+      duration: 15m
 
 server:
   port: ${AUTH_SERVICE_PORT:8081}

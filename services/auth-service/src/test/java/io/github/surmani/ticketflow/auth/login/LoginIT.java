@@ -1,6 +1,11 @@
 package io.github.surmani.ticketflow.auth.login;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
 
 import io.github.surmani.ticketflow.auth.jwt.JwtProperties;
 import io.github.surmani.ticketflow.auth.support.AuthServiceIntegrationTest;
@@ -22,6 +27,7 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.json.JsonMapper;
@@ -40,7 +46,7 @@ class LoginIT {
     @Autowired
     private UserRepository users;
 
-    @Autowired
+    @MockitoSpyBean
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -98,6 +104,16 @@ class LoginIT {
         assertThat(unknownEmail).hasStatus(401);
         assertThat(wrongPassword.getResponse().getContentAsByteArray())
                 .isEqualTo(unknownEmail.getResponse().getContentAsByteArray());
+    }
+
+    @Test
+    void unknownEmailStillRunsAPasswordHashCheck() {
+        // Without this, "unknown e-mail" would answer much faster than "wrong password" and reveal which e-mails exist.
+        clearInvocations(passwordEncoder);
+
+        assertThat(login("nobody@example.com", PASSWORD)).hasStatus(401);
+
+        verify(passwordEncoder, atLeastOnce()).matches(eq(PASSWORD), anyString());
     }
 
     @Test
