@@ -101,7 +101,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    /** The service is busy hashing passwords: the client should retry a bit later. */
     /** Rate limit or login lockout: the same answer for both, so a lockout reveals nothing about the account. */
     @ExceptionHandler(RateLimitExceededException.class)
     ResponseEntity<ProblemDetail> handleRateLimitExceeded(RateLimitExceededException e) {
@@ -113,6 +112,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(problem);
     }
 
+    /** The service is busy hashing passwords: the client should retry a bit later. */
     @ExceptionHandler(HashingCapacityExceededException.class)
     ResponseEntity<ProblemDetail> handleHashingCapacityExceeded() {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(

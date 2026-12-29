@@ -75,6 +75,15 @@ auth:
       duration: 15m
 
 server:
+  # Client IP for rate limiting. By default the TCP remote address is used and X-Forwarded-For is ignored, since any
+  # client can forge it. Behind a gateway or load balancer, set AUTH_FORWARD_HEADERS_STRATEGY=native and
+  # AUTH_TRUSTED_PROXIES to a regex of the proxies' addresses: the header is then trusted from those proxies only.
+  forward-headers-strategy: ${AUTH_FORWARD_HEADERS_STRATEGY:none}
+  tomcat:
+    remoteip:
+      # Empty matches no address: nothing is trusted until configured.
+      internal-proxies: ${AUTH_TRUSTED_PROXIES:}
+      trusted-proxies: ""
   port: ${AUTH_SERVICE_PORT:8081}
   error:
     include-message: never

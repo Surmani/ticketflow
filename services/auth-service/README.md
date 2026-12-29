@@ -120,8 +120,11 @@ State lives in Redis (Bucket4j token buckets), so the limits hold across every i
 - **Redis down:** requests are allowed (fail open) so that login keeps working, an error is logged, and the actuator
   health turns `DOWN`. After a failure, Redis is skipped for 5 seconds so requests do not wait for timeouts. The
   Argon2id concurrency limit still caps the load.
-- **Client IP:** the TCP remote address. `X-Forwarded-For` is ignored on purpose, since any client can forge it; behind
-  a trusted load balancer, enable `server.forward-headers-strategy` in that deployment only.
+- **Client IP:** by default, the TCP remote address. `X-Forwarded-For` is ignored, since any client can forge it.
+  **Behind a gateway or load balancer** every client would then share the proxy's address, and the per-IP limits would
+  become one global budget. In that deployment set `AUTH_FORWARD_HEADERS_STRATEGY=native` and `AUTH_TRUSTED_PROXIES` to
+  a regex of the proxies' addresses (for example `10\.0\.1\.\d+`): Tomcat then takes the client address from
+  `X-Forwarded-For`, but only for requests coming from those proxies. Both cases are tested over real HTTP.
 
 ## Refresh tokens and sessions
 - Opaque, 256 bits from `SecureRandom`; only the **SHA-256 hash** is stored (`refresh_tokens`). Valid for **7 days**
