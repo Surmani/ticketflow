@@ -4,6 +4,7 @@ import io.github.surmani.ticketflow.auth.jwt.AccessTokenService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -17,8 +18,12 @@ import org.springframework.security.web.SecurityFilterChain;
  * <p>The API is stateless and does not use cookies or server sessions: clients send the access token as
  * {@code Authorization: Bearer <token>}, which browsers never attach automatically. CSRF attacks rely on credentials
  * sent automatically (cookies), so CSRF protection, form login, HTTP Basic and logout are disabled.
+ *
+ * <p>Roles come from the token's {@code roles} claim as {@code ROLE_*} authorities and are checked with
+ * {@code @PreAuthorize} (for example on the admin endpoints and services).
  */
 @Configuration(proxyBeanMethods = false)
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean

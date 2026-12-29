@@ -42,6 +42,8 @@ class ApplicationYamlTest {
                 .doesNotContain("auth.refresh-token.private-key-location", "auth.refresh-token.ephemeral-key");
         assertThat(yaml.getProperty("auth.jwt.private-key-location")).hasToString("${AUTH_JWT_PRIVATE_KEY_LOCATION:}");
         assertThat(yaml.getProperty("spring.data.redis.password")).hasToString("${REDIS_PASSWORD:}");
+        assertThat(yaml.getProperty("auth.admin-seed.email")).hasToString("${ADMIN_SEED_EMAIL:}");
+        assertThat(yaml.getProperty("auth.admin-seed.password")).hasToString("${ADMIN_SEED_PASSWORD:}");
         assertThat(yaml.getProperty("auth.jwt.ephemeral-key")).hasToString("${AUTH_JWT_EPHEMERAL_KEY:false}");
     }
 }
