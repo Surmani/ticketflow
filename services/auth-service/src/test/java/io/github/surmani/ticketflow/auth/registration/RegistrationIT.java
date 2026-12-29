@@ -1,8 +1,10 @@
 package io.github.surmani.ticketflow.auth.registration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
-import io.github.surmani.ticketflow.auth.support.PostgresTestcontainer;
+import io.github.surmani.ticketflow.auth.support.AuthServiceIntegrationTest;
+import io.github.surmani.ticketflow.auth.support.Mailpit;
 import io.github.surmani.ticketflow.auth.user.User;
 import io.github.surmani.ticketflow.auth.user.UserRepository;
 import io.github.surmani.ticketflow.auth.user.UserStatus;
@@ -10,20 +12,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /** End-to-end registration against a real PostgreSQL. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(PostgresTestcontainer.class)
+@AuthServiceIntegrationTest
 @ExtendWith(OutputCaptureExtension.class)
 class RegistrationIT {
 
@@ -40,9 +37,13 @@ class RegistrationIT {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private Mailpit mailpit;
+
     @BeforeEach
-    void cleanDatabase() {
+    void cleanDatabaseAndMailbox() {
         users.deleteAll();
+        mailpit.clear();
     }
 
     @Test
@@ -55,6 +56,9 @@ class RegistrationIT {
         assertThat(user.getPasswordHash()).startsWith("{argon2id}$argon2id$").doesNotContain(PASSWORD);
         assertThat(passwordEncoder.matches(PASSWORD, user.getPasswordHash())).isTrue();
         assertThat(output.getAll()).doesNotContain(PASSWORD).doesNotContain("lucas@example.com");
+        await().untilAsserted(() -> assertThat(mailpit.messagesTo("lucas@example.com"))
+                .singleElement()
+                .satisfies(mail -> assertThat(mail.subject()).isEqualTo("Confirm your TicketFlow account")));
     }
 
     @Test
@@ -68,6 +72,9 @@ class RegistrationIT {
         assertThat(users.count()).isEqualTo(1);
         assertThat(users.findByEmail("lucas@example.com").orElseThrow().getPasswordHash())
                 .isEqualTo(firstHash);
+        await().untilAsserted(() -> assertThat(mailpit.messagesTo("lucas@example.com"))
+                .extracting(Mailpit.Message::subject)
+                .containsExactly("Confirm your TicketFlow account", "TicketFlow: sign-up attempt with your e-mail"));
     }
 
     @Test

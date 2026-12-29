@@ -18,6 +18,29 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
+  mail:
+    # Locally, Mailpit (docker-compose.yml) catches every e-mail: http://localhost:8025
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      # Mailpit (local) has no TLS. Set MAIL_STARTTLS=true for any real SMTP relay, so the links and the
+      # credentials are never sent in plain text: the connection then fails instead of falling back to plain text.
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      mail.smtp.starttls.required: ${MAIL_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
+auth:
+  mail:
+    from: ${AUTH_MAIL_FROM:TicketFlow <no-reply@ticketflow.local>}
+  verification:
+    token-validity: 24h
+    # Frontend page that reads the token from the URL fragment (#token=...) and sends it to the API
+    link-base-url: ${AUTH_VERIFICATION_LINK_BASE_URL:http://localhost:4200/verify-email}
+  login-url: ${AUTH_LOGIN_URL:http://localhost:4200/login}
 
 server:
   port: ${AUTH_SERVICE_PORT:8081}
@@ -33,6 +56,10 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    # E-mails are sent in the background; an SMTP outage must not mark the service as down.
+    mail:
+      enabled: false
 
 logging:
   level:
