@@ -13,7 +13,8 @@ import org.springframework.context.annotation.Import;
 @Documented
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+// Tests use a temporary in-memory signing key: no key file is ever needed or committed.
+@SpringBootTest(properties = "auth.jwt.ephemeral-key=true")
 @AutoConfigureMockMvc
 @Import({PostgresTestcontainer.class, MailpitTestcontainer.class})
 public @interface AuthServiceIntegrationTest {}

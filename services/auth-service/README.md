@@ -47,8 +47,54 @@ Sends a new link to an account that is still pending and invalidates the previou
 body, whether or not the e-mail has a pending account. The lookup runs in the background, so the response time is
 the same too.
 
+### `POST /api/v1/auth/login`
+```json
+{ "email": "ana@example.com", "password": "violet-tram-orbit-77" }
+```
+- `200 OK` (`Cache-Control: no-store`): `{ "accessToken": "<JWT>", "tokenType": "Bearer", "expiresIn": 900 }`
+- `401`: same answer for an unknown e-mail and a wrong password (same response time too).
+- `403 Account not active` / `403 Account locked`: only when the password is **correct**. The account status is
+  checked after the password, so it reveals nothing to someone who does not know it.
+
+### `GET /api/v1/users/me`
+Requires `Authorization: Bearer <accessToken>`. Returns the account of the token's user; `401` without a valid token,
+`403` if the account is no longer active.
+
+### `GET /.well-known/jwks.json`
+The public signing key as a JWK Set, so other services can validate access tokens without any shared secret.
+
 **Password policy** (NIST SP 800-63B): 12 to 128 characters, and not in a list of about 47,000 common and breached
 passwords ([source](src/main/resources/security/README.md)). No composition rules such as "one symbol".
+
+## Access tokens (JWT)
+- **RS256**: signed with an RSA private key that only the auth-service has; anyone can verify with the public key.
+- Valid for **15 minutes** (`auth.jwt.access-token-ttl`). Refresh tokens come in #15.
+- Claims: `sub` (user id), `roles`, `iss`, `aud` (`ticketflow`), `iat`, `exp`, `jti`. **No e-mail or other personal
+  data**: a JWT is signed, not encrypted, so anyone holding it can read it.
+- Incoming tokens are checked for signature, expiry, issuer and audience; unsigned (`alg: none`) and tampered
+  tokens are rejected.
+- `kid` is the RFC 7638 thumbprint of the public key, so it changes automatically when the key is rotated.
+- **Revocation window:** other services validate the token on its own, without calling the auth-service, so a token
+  issued before an account was locked or disabled keeps working there until it expires (at most 15 minutes). This is
+  why access tokens are short-lived. The auth-service's own `/users/me` checks the account status on every call.
+- **Key rotation (planned):** consumers may cache the JWKS for 15 minutes and tokens live 15 minutes, so a new key
+  must be published next to the previous public key for at least 30 minutes before the old one is removed.
+
+### Signing key
+The private key is **never committed** (`*.pem` and `secrets/` are git-ignored) and is never logged. It is read from
+a PKCS#8 PEM file given by `AUTH_JWT_PRIVATE_KEY_LOCATION`; in production it will come from AWS Secrets Manager.
+Keys under 2048 bits are rejected.
+
+Create a local key (on Windows, run it in **Git Bash**, which includes `openssl`):
+```bash
+mkdir -p secrets
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out secrets/jwt-private.pem
+```
+and set `AUTH_JWT_PRIVATE_KEY_LOCATION=file:./secrets/jwt-private.pem`.
+
+For a quick local run without a key file, `AUTH_JWT_EPHEMERAL_KEY=true` generates a temporary key in memory (tokens
+stop working when the service restarts). It is refused when the `prod` or `production` Spring profile is active.
+Without either setting, the service refuses to start.
 
 ## E-mail verification tokens
 - 32 bytes from `SecureRandom` (256 bits), URL-safe Base64.
@@ -89,6 +135,8 @@ With the infrastructure running (`docker compose up -d postgres`, see the [root 
 set -a; . ./.env; set +a
 ./mvnw -pl services/auth-service -am spring-boot:run
 ```
+
+Also set the JWT key (see [Signing key](#signing-key)), for example `AUTH_JWT_EPHEMERAL_KEY=true` in `.env`.
 
 ```powershell
 # Windows PowerShell: load the variables from .env first

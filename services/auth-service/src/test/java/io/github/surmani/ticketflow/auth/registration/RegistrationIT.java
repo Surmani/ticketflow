@@ -115,8 +115,8 @@ class RegistrationIT {
 
     @Test
     void otherEndpointsRequireAuthentication() {
-        assertThat(mvc.get().uri("/api/v1/users")).hasStatus(403);
-        assertThat(mvc.get().uri("/api/v1/auth/register")).hasStatus(403);
+        assertThat(mvc.get().uri("/api/v1/users/me")).hasStatus(401);
+        assertThat(mvc.get().uri("/api/v1/auth/register")).hasStatus(401);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.surmani.ticketflow.auth.web;
 
+import io.github.surmani.ticketflow.auth.login.LoginFailedException;
 import io.github.surmani.ticketflow.auth.security.PasswordHashingLimiter.HashingCapacityExceededException;
 import io.github.surmani.ticketflow.auth.verification.InvalidVerificationTokenException;
 import java.util.Comparator;
@@ -47,6 +48,37 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .toList();
         problem.setProperty("errors", errors);
         return handleExceptionInternal(ex, problem, headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    /**
+     * Failed login. Unknown e-mail and wrong password get the same 401. The account status (not active, locked) is only
+     * told after the password was proven correct, so it reveals nothing to someone who does not know the password.
+     */
+    @ExceptionHandler(LoginFailedException.class)
+    ProblemDetail handleLoginFailed(LoginFailedException ex) {
+        ProblemDetail problem = switch (ex.reason()) {
+            case BAD_CREDENTIALS -> {
+                ProblemDetail p =
+                        ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Invalid e-mail or password.");
+                p.setTitle("Invalid credentials");
+                yield p;
+            }
+            case NOT_ACTIVE -> {
+                ProblemDetail p = ProblemDetail.forStatusAndDetail(
+                        HttpStatus.FORBIDDEN,
+                        "This account is not active. If you have not verified your e-mail yet, use the link we sent"
+                                + " you or request a new one.");
+                p.setTitle("Account not active");
+                yield p;
+            }
+            case LOCKED -> {
+                ProblemDetail p = ProblemDetail.forStatusAndDetail(
+                        HttpStatus.FORBIDDEN, "This account is temporarily locked. Please try again later.");
+                p.setTitle("Account locked");
+                yield p;
+            }
+        };
+        return problem;
     }
 
     /** Same answer for unknown, malformed, expired or used tokens, so tokens cannot be probed. */
