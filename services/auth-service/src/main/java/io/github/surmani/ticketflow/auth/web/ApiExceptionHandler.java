@@ -2,6 +2,7 @@ package io.github.surmani.ticketflow.auth.web;
 
 import io.github.surmani.ticketflow.auth.login.LoginFailedException;
 import io.github.surmani.ticketflow.auth.security.PasswordHashingLimiter.HashingCapacityExceededException;
+import io.github.surmani.ticketflow.auth.session.InvalidRefreshTokenException;
 import io.github.surmani.ticketflow.auth.verification.InvalidVerificationTokenException;
 import java.util.Comparator;
 import java.util.List;
@@ -78,6 +79,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 yield p;
             }
         };
+        return problem;
+    }
+
+    /** Same answer for every unusable refresh token: the client must log in again. */
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    ProblemDetail handleInvalidRefreshToken() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.UNAUTHORIZED, "The session has expired or was ended. Please log in again.");
+        problem.setTitle("Invalid refresh token");
         return problem;
     }
 

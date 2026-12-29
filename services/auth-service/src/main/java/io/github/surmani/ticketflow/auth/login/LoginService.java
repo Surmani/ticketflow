@@ -1,9 +1,10 @@
 package io.github.surmani.ticketflow.auth.login;
 
-import io.github.surmani.ticketflow.auth.jwt.AccessToken;
 import io.github.surmani.ticketflow.auth.jwt.AccessTokenService;
 import io.github.surmani.ticketflow.auth.login.LoginFailedException.Reason;
 import io.github.surmani.ticketflow.auth.security.PasswordHashingLimiter;
+import io.github.surmani.ticketflow.auth.session.RefreshTokenService;
+import io.github.surmani.ticketflow.auth.session.TokenResponse;
 import io.github.surmani.ticketflow.auth.user.User;
 import io.github.surmani.ticketflow.auth.user.UserRepository;
 import org.slf4j.Logger;
@@ -17,7 +18,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Service;
 
-/** Checks credentials and issues an access token. */
+/** Checks credentials and starts a session: an access token and a refresh token. */
 @Service
 public class LoginService {
 
@@ -27,16 +28,19 @@ public class LoginService {
     private final PasswordHashingLimiter hashingLimiter;
     private final UserRepository users;
     private final AccessTokenService accessTokens;
+    private final RefreshTokenService refreshTokens;
 
     LoginService(
             AuthenticationManager authenticationManager,
             PasswordHashingLimiter hashingLimiter,
             UserRepository users,
-            AccessTokenService accessTokens) {
+            AccessTokenService accessTokens,
+            RefreshTokenService refreshTokens) {
         this.authenticationManager = authenticationManager;
         this.hashingLimiter = hashingLimiter;
         this.users = users;
         this.accessTokens = accessTokens;
+        this.refreshTokens = refreshTokens;
     }
 
     /**
@@ -45,7 +49,7 @@ public class LoginService {
      * @throws LoginFailedException if the credentials are wrong or the account cannot log in
      * @throws PasswordHashingLimiter.HashingCapacityExceededException if the service is too busy (HTTP 429)
      */
-    public AccessToken login(String email, String password) {
+    public TokenResponse login(String email, String password) {
         Authentication authentication;
         try {
             // Checking an Argon2id hash is as expensive as creating one: it shares the same concurrency limit.
@@ -67,6 +71,6 @@ public class LoginService {
         User user = users.findByEmail(authentication.getName())
                 .orElseThrow(() -> new LoginFailedException(Reason.BAD_CREDENTIALS));
         LOG.info("Login succeeded: userId={}", user.getId());
-        return accessTokens.issue(user);
+        return TokenResponse.of(accessTokens.issue(user), refreshTokens.startSession(user));
     }
 }
