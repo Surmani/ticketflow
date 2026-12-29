@@ -8,14 +8,24 @@ import io.github.surmani.ticketflow.auth.user.Role;
 import io.github.surmani.ticketflow.auth.user.User;
 import io.github.surmani.ticketflow.auth.user.UserRepository;
 import io.github.surmani.ticketflow.auth.user.UserStatus;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -154,6 +164,78 @@ class AdminUsersIT {
                 .as("last role")
                 .hasStatus(409);
         assertThat(changeStatus(customer.getId(), "PENDING_VERIFICATION")).hasStatus(409);
+    }
+
+    @Test
+    void lockedAdminCannotUseTheirStillValidTokenToRemoveTheOtherAdmin() {
+        User second = save("second@example.com", passwordEncoder.encode(PASSWORD), Role.ADMIN);
+        String secondToken = login("second@example.com").get("accessToken").asString();
+
+        // The first admin locks the second one; the second one's access token has not expired yet.
+        assertThat(changeStatus(second.getId(), "LOCKED")).hasStatus(200);
+
+        assertThat(mvc.put()
+                        .uri("/api/v1/admin/users/" + admin.getId() + "/status")
+                        .header("Authorization", "Bearer " + secondToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"LOCKED\"}"))
+                .hasStatus(403);
+        assertThat(users.findById(admin.getId()).orElseThrow().getStatus()).isEqualTo(UserStatus.ACTIVE);
+    }
+
+    @Test
+    void anotherAdminCanBeDemotedWhileOneRemains() {
+        User second = save("second@example.com", passwordEncoder.encode(PASSWORD), Role.ADMIN);
+
+        assertThat(asAdmin(mvc.delete().uri("/api/v1/admin/users/" + second.getId() + "/roles/ADMIN")))
+                .hasStatus(200);
+    }
+
+    @Test
+    void twoAdminsDemotingEachOtherAtOnceLeaveOneAdmin() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            users.deleteAll();
+            String hash = passwordEncoder.encode(PASSWORD);
+            User first = save("first@example.com", hash, Role.ADMIN);
+            User second = save("second@example.com", hash, Role.ADMIN);
+            CountDownLatch start = new CountDownLatch(1);
+            int currentRound = round;
+
+            List<Boolean> results = new ArrayList<>();
+            try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+                Future<Boolean> a = executor.submit(() -> demote(start, first.getId(), second.getId(), currentRound));
+                Future<Boolean> b = executor.submit(() -> demote(start, second.getId(), first.getId(), currentRound));
+                start.countDown();
+                results.add(a.get(30, TimeUnit.SECONDS));
+                results.add(b.get(30, TimeUnit.SECONDS));
+            }
+
+            assertThat(results).as("round " + round).containsOnlyOnce(true);
+            assertThat(users.findAll())
+                    .as("round " + round)
+                    .filteredOn(user -> user.getStatus() == UserStatus.ACTIVE
+                            && user.getRoles().contains(Role.ADMIN))
+                    .hasSize(1);
+        }
+    }
+
+    private boolean demote(CountDownLatch start, UUID adminId, UUID targetId, int round) throws Exception {
+        SecurityContextHolder.getContext()
+                .setAuthentication(new TestingAuthenticationToken(adminId.toString(), null, "ROLE_ADMIN"));
+        try {
+            start.await();
+            // Alternate between the two ways of removing an admin.
+            if (round % 2 == 0) {
+                adminUserService.revokeRole(adminId, targetId, Role.ADMIN);
+            } else {
+                adminUserService.changeStatus(adminId, targetId, UserStatus.DISABLED);
+            }
+            return true;
+        } catch (AdminActionNotAllowedException | AccessDeniedException refused) {
+            return false;
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
     @Test

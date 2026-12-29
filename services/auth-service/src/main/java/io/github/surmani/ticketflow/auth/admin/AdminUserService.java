@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
  * operations without the role. Every change that takes rights away (lock, disable, role removal) also ends the user's
  * sessions: the new rights apply at the next login. Access tokens already issued stay valid until they expire (at most
  * 15 minutes).
+ *
+ * <p>There is always at least one active admin: changes that could remove one are serialized by a database lock and
+ * refused if no other active admin would be left. The calling admin must still be an active admin in the database, not
+ * only in their (up to 15-minute-old) token.
  */
 @Service
 @PreAuthorize("hasRole('ADMIN')")
@@ -49,6 +54,8 @@ public class AdminUserService {
 
     /**
      * Changes the status of an account. An admin cannot change their own status, so they cannot lock themselves out.
+     * Setting a pending account to {@code ACTIVE} verifies it by hand (for example for a support case); it is logged
+     * like every admin action.
      */
     @Transactional
     public AdminUserResponse changeStatus(UUID adminId, UUID userId, UserStatus status) {
@@ -58,7 +65,12 @@ public class AdminUserService {
         if (adminId.equals(userId)) {
             throw new AdminActionNotAllowedException("Admins cannot change the status of their own account.");
         }
+        users.lockAdminMembership();
+        requireActiveAdmin(adminId);
         User user = users.findByIdForUpdate(userId).orElseThrow(UserNotFoundException::new);
+        if (status != UserStatus.ACTIVE && isActiveAdmin(user)) {
+            requireAnotherActiveAdmin(userId);
+        }
         user.changeStatus(status);
         if (status != UserStatus.ACTIVE) {
             refreshTokens.endAllSessions(userId);
@@ -69,19 +81,26 @@ public class AdminUserService {
 
     @Transactional
     public AdminUserResponse grantRole(UUID adminId, UUID userId, Role role) {
+        users.lockAdminMembership();
+        requireActiveAdmin(adminId);
         User user = users.findByIdForUpdate(userId).orElseThrow(UserNotFoundException::new);
         user.grantRole(role);
         LOG.info("Admin action: adminId={}, action=grant-role, userId={}, role={}", adminId, userId, role);
         return AdminUserResponse.of(user);
     }
 
-    /** Removes a role. An admin cannot remove their own admin role, so there is always at least one admin left. */
+    /** Removes a role. An admin cannot remove their own admin role, and the last active admin keeps it. */
     @Transactional
     public AdminUserResponse revokeRole(UUID adminId, UUID userId, Role role) {
         if (adminId.equals(userId) && role == Role.ADMIN) {
             throw new AdminActionNotAllowedException("Admins cannot remove their own admin role.");
         }
+        users.lockAdminMembership();
+        requireActiveAdmin(adminId);
         User user = users.findByIdForUpdate(userId).orElseThrow(UserNotFoundException::new);
+        if (role == Role.ADMIN && isActiveAdmin(user)) {
+            requireAnotherActiveAdmin(userId);
+        }
         if (user.getRoles().contains(role) && user.getRoles().size() == 1) {
             throw new AdminActionNotAllowedException("A user must keep at least one role.");
         }
@@ -91,5 +110,23 @@ public class AdminUserService {
         }
         LOG.info("Admin action: adminId={}, action=revoke-role, userId={}, role={}", adminId, userId, role);
         return AdminUserResponse.of(user);
+    }
+
+    private void requireActiveAdmin(UUID adminId) {
+        boolean active = users.findById(adminId).map(this::isActiveAdmin).orElse(false);
+        if (!active) {
+            // A token issued before the admin was locked or demoted is still valid for up to 15 minutes.
+            throw new AccessDeniedException("The caller is no longer an active admin");
+        }
+    }
+
+    private void requireAnotherActiveAdmin(UUID userId) {
+        if (users.countByRoleAndStatusExcluding(Role.ADMIN, UserStatus.ACTIVE, userId) == 0) {
+            throw new AdminActionNotAllowedException("At least one active admin must remain.");
+        }
+    }
+
+    private boolean isActiveAdmin(User user) {
+        return user.getStatus() == UserStatus.ACTIVE && user.getRoles().contains(Role.ADMIN);
     }
 }

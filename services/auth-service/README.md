@@ -127,8 +127,16 @@ All under `/api/v1/admin/users`, `ADMIN` only:
 | `PUT /{id}/roles/{role}` | Grants a role. It shows up in the user's next token. |
 | `DELETE /{id}/roles/{role}` | Removes a role and ends the user's sessions. |
 
-Guard rails (`409 Action not allowed`): an admin cannot change their own status or remove their own `ADMIN` role (so
-there is always an admin left), a user keeps at least one role, and no account goes back to pending verification.
+Guard rails (`409 Action not allowed`):
+- **There is always at least one active admin.** Locking, disabling or demoting an admin is refused if no other active
+  admin would be left. These changes are serialized by a PostgreSQL advisory lock, so two admins demoting each other
+  at the same time cannot both succeed.
+- An admin cannot change their own status or remove their own `ADMIN` role.
+- A user keeps at least one role, and no account goes back to pending verification.
+- Setting a pending account to `ACTIVE` verifies it by hand (for example for a support case).
+
+The calling admin must still be an **active admin in the database**, not only in their token: an admin who was locked
+or demoted gets `403` at once, even though their access token has not expired yet.
 Every admin action is logged with the admin's id, the target user's id and the change (no e-mails).
 
 Rights taken away apply at the next login: refresh tokens are revoked at once, while access tokens already issued
