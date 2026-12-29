@@ -28,18 +28,53 @@ class AccountMailer {
     private final String verificationLinkBaseUrl;
     private final String loginUrl;
     private final Duration tokenValidity;
+    private final String passwordResetLinkBaseUrl;
 
     AccountMailer(
             JavaMailSender mailSender,
             @Value("${auth.mail.from}") String from,
             @Value("${auth.verification.link-base-url}") String verificationLinkBaseUrl,
             @Value("${auth.login-url}") String loginUrl,
-            @Value("${auth.verification.token-validity}") Duration tokenValidity) {
+            @Value("${auth.verification.token-validity}") Duration tokenValidity,
+            @Value("${auth.password-reset.link-base-url}") String passwordResetLinkBaseUrl) {
         this.mailSender = mailSender;
         this.from = from;
         this.verificationLinkBaseUrl = verificationLinkBaseUrl;
         this.loginUrl = loginUrl;
         this.tokenValidity = tokenValidity;
+        this.passwordResetLinkBaseUrl = passwordResetLinkBaseUrl;
+    }
+
+    @Async
+    @TransactionalEventListener(fallbackExecution = true)
+    void onPasswordResetEmailRequested(PasswordResetEmailRequested event) {
+        // In the URL fragment, like the verification link: never sent to a server, so not in logs or Referer headers.
+        String link = passwordResetLinkBaseUrl + "#token=" + event.token();
+        send(event.email(), "Reset your TicketFlow password", """
+                Hi,
+
+                Someone asked to reset the password of your TicketFlow account. To choose a new password, open:
+
+                %s
+
+                This link expires in %d minutes and can be used only once. Resetting the password logs you out
+                everywhere.
+                If you did not ask for this, you can ignore this e-mail: your password stays the same.
+                """.formatted(
+                        link, event.validity().toMinutes()));
+    }
+
+    @Async
+    @TransactionalEventListener(fallbackExecution = true)
+    void onPasswordChangedNoticeRequested(PasswordChangedNoticeRequested event) {
+        send(event.email(), "Your TicketFlow password was changed", """
+                Hi,
+
+                The password of your TicketFlow account was just changed, and every session was logged out.
+
+                If it was you, there is nothing else to do. Log in here: %s
+                If it was not you, reset your password right away from the login page and contact support.
+                """.formatted(loginUrl));
     }
 
     @Async

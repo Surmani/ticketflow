@@ -49,7 +49,13 @@ public class RateLimiter {
         consume("resend-account", RateLimitKeys.forAccount(email), properties.resendPerAccount());
     }
 
-    /** Counts a refresh, logout or e-mail verification call from this IP. */
+    /** Counts a "forgot password" request from this IP and for this e-mail. */
+    public void checkPasswordResetRequest(String remoteAddress, String email) {
+        consume("password-reset-ip", RateLimitKeys.forIp(remoteAddress), properties.passwordResetPerIp());
+        consume("password-reset-account", RateLimitKeys.forAccount(email), properties.passwordResetPerAccount());
+    }
+
+    /** Counts a refresh, logout, e-mail verification or password reset call from this IP. */
     public void checkTokenUse(String remoteAddress) {
         consume("token-ip", RateLimitKeys.forIp(remoteAddress), properties.tokenPerIp());
     }

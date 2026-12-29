@@ -12,6 +12,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param registerPerIp registrations from one client IP
  * @param resendPerIp verification e-mail resends from one client IP
  * @param resendPerAccount verification e-mail resends for one e-mail
+ * @param passwordResetPerIp "forgot password" requests from one client IP
+ * @param passwordResetPerAccount "forgot password" requests for one e-mail
  * @param tokenPerIp refresh, logout and e-mail verification calls from one client IP
  * @param lockout temporary lockout after repeated failed logins
  */
@@ -22,6 +24,8 @@ public record RateLimitProperties(
         Limit registerPerIp,
         Limit resendPerIp,
         Limit resendPerAccount,
+        Limit passwordResetPerIp,
+        Limit passwordResetPerAccount,
         Limit tokenPerIp,
         Lockout lockout) {
 
@@ -31,6 +35,8 @@ public record RateLimitProperties(
         Objects.requireNonNull(registerPerIp, "auth.rate-limit.register-per-ip is required");
         Objects.requireNonNull(resendPerIp, "auth.rate-limit.resend-per-ip is required");
         Objects.requireNonNull(resendPerAccount, "auth.rate-limit.resend-per-account is required");
+        Objects.requireNonNull(passwordResetPerIp, "auth.rate-limit.password-reset-per-ip is required");
+        Objects.requireNonNull(passwordResetPerAccount, "auth.rate-limit.password-reset-per-account is required");
         Objects.requireNonNull(tokenPerIp, "auth.rate-limit.token-per-ip is required");
         Objects.requireNonNull(lockout, "auth.rate-limit.lockout is required");
     }
