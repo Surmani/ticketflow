@@ -2,10 +2,13 @@ package io.github.surmani.ticketflow.auth.login;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.surmani.ticketflow.auth.jwt.JwtProperties;
 import io.github.surmani.ticketflow.auth.support.AuthServiceIntegrationTest;
 import io.github.surmani.ticketflow.auth.user.User;
 import io.github.surmani.ticketflow.auth.user.UserRepository;
 import io.github.surmani.ticketflow.auth.user.UserStatus;
+import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +17,11 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,6 +42,12 @@ class LoginIT {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtEncoder jwtEncoder;
+
+    @Autowired
+    private JwtProperties jwtProperties;
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -132,6 +146,35 @@ class LoginIT {
 
         assertThat(mvc.get().uri("/api/v1/users/me").header("Authorization", "Bearer " + token))
                 .hasStatus(403);
+    }
+
+    @Test
+    void tokenOfADeletedUserIsRejectedOnMe() {
+        createUser(UserStatus.ACTIVE);
+        String token = accessToken(login(EMAIL, PASSWORD));
+        users.deleteAll();
+
+        assertThat(mvc.get().uri("/api/v1/users/me").header("Authorization", "Bearer " + token))
+                .hasStatus(401);
+    }
+
+    @Test
+    void validlySignedTokenWithANonUuidSubjectIsRejectedOnMe() {
+        Instant now = Instant.now();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(jwtProperties.issuer())
+                .audience(List.of(jwtProperties.audience()))
+                .subject("not-a-uuid")
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(60))
+                .build();
+        String token = jwtEncoder
+                .encode(JwtEncoderParameters.from(
+                        JwsHeader.with(SignatureAlgorithm.RS256).build(), claims))
+                .getTokenValue();
+
+        assertThat(mvc.get().uri("/api/v1/users/me").header("Authorization", "Bearer " + token))
+                .hasStatus(401);
     }
 
     @Test
