@@ -123,6 +123,18 @@ class LoginIT {
     }
 
     @Test
+    void tokenStopsWorkingOnMeWhenTheAccountIsLocked() {
+        User user = createUser(UserStatus.ACTIVE);
+        String token = accessToken(login(EMAIL, PASSWORD));
+
+        user.changeStatus(UserStatus.LOCKED);
+        users.saveAndFlush(user);
+
+        assertThat(mvc.get().uri("/api/v1/users/me").header("Authorization", "Bearer " + token))
+                .hasStatus(403);
+    }
+
+    @Test
     void jwksPublishesOnlyThePublicKey() {
         MvcTestResult jwks = mvc.get().uri("/.well-known/jwks.json").exchange();
 

@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.core.io.Resource;
 import org.springframework.security.converter.RsaKeyConverters;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -52,7 +53,19 @@ public class JwtKeyConfig {
 
     private static final Logger LOG = LoggerFactory.getLogger(JwtKeyConfig.class);
 
+    /** Spring profiles in which a temporary in-memory key is never allowed. */
+    static final String[] PRODUCTION_PROFILES = {"prod", "production"};
+
     @Bean
+    RSAKey jwtSigningKey(JwtProperties properties, Environment environment) {
+        if (properties.ephemeralKey() && environment.matchesProfiles(PRODUCTION_PROFILES)) {
+            throw new IllegalStateException(
+                    "AUTH_JWT_EPHEMERAL_KEY is for local development only and cannot be used in production");
+        }
+        return jwtSigningKey(properties);
+    }
+
+    /** Builds the signing key from the configuration, without the production check (used directly by tests). */
     RSAKey jwtSigningKey(JwtProperties properties) {
         RSAPrivateCrtKey privateKey = loadOrGenerate(properties);
         if (privateKey.getModulus().bitLength() < MIN_KEY_BITS) {

@@ -21,11 +21,24 @@ class CurrentUserController {
         this.users = users;
     }
 
-    /** Account of the user identified by the access token ({@code sub} claim). */
+    /**
+     * Account of the user identified by the access token ({@code sub} claim).
+     *
+     * <p>The account must still be active: a token issued before the account was locked or disabled is refused here,
+     * even though it has not expired yet.
+     */
     @GetMapping("/me")
     CurrentUserResponse me(@AuthenticationPrincipal Jwt token) {
-        User user = users.findById(UUID.fromString(token.getSubject()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        UUID userId;
+        try {
+            userId = UUID.fromString(token.getSubject());
+        } catch (IllegalArgumentException | NullPointerException invalidSubject) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        User user = users.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account is not active.");
+        }
         return new CurrentUserResponse(
                 user.getId(),
                 user.getEmail(),

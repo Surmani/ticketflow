@@ -57,7 +57,8 @@ the same too.
   checked after the password, so it reveals nothing to someone who does not know it.
 
 ### `GET /api/v1/users/me`
-Requires `Authorization: Bearer <accessToken>`. Returns the account of the token's user; `401` without a valid token.
+Requires `Authorization: Bearer <accessToken>`. Returns the account of the token's user; `401` without a valid token,
+`403` if the account is no longer active.
 
 ### `GET /.well-known/jwks.json`
 The public signing key as a JWK Set, so other services can validate access tokens without any shared secret.
@@ -73,6 +74,11 @@ passwords ([source](src/main/resources/security/README.md)). No composition rule
 - Incoming tokens are checked for signature, expiry, issuer and audience; unsigned (`alg: none`) and tampered
   tokens are rejected.
 - `kid` is the RFC 7638 thumbprint of the public key, so it changes automatically when the key is rotated.
+- **Revocation window:** other services validate the token on its own, without calling the auth-service, so a token
+  issued before an account was locked or disabled keeps working there until it expires (at most 15 minutes). This is
+  why access tokens are short-lived. The auth-service's own `/users/me` checks the account status on every call.
+- **Key rotation (planned):** consumers may cache the JWKS for 15 minutes and tokens live 15 minutes, so a new key
+  must be published next to the previous public key for at least 30 minutes before the old one is removed.
 
 ### Signing key
 The private key is **never committed** (`*.pem` and `secrets/` are git-ignored) and is never logged. It is read from
@@ -87,7 +93,8 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out secrets/jwt-pr
 and set `AUTH_JWT_PRIVATE_KEY_LOCATION=file:./secrets/jwt-private.pem`.
 
 For a quick local run without a key file, `AUTH_JWT_EPHEMERAL_KEY=true` generates a temporary key in memory (tokens
-stop working when the service restarts). Without either setting, the service refuses to start.
+stop working when the service restarts). It is refused when the `prod` or `production` Spring profile is active.
+Without either setting, the service refuses to start.
 
 ## E-mail verification tokens
 - 32 bytes from `SecureRandom` (256 bits), URL-safe Base64.

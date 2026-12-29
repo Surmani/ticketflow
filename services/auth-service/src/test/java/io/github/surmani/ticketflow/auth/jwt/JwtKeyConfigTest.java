@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.mock.env.MockEnvironment;
 
 class JwtKeyConfigTest {
 
@@ -59,6 +60,17 @@ class JwtKeyConfigTest {
 
         RSAKey ephemeral = config.jwtSigningKey(properties(null, true));
         assertThat(ephemeral.size()).isGreaterThanOrEqualTo(3072);
+    }
+
+    @Test
+    void ephemeralKeyIsRefusedInProduction() {
+        MockEnvironment prod = new MockEnvironment();
+        prod.setActiveProfiles("prod");
+        MockEnvironment local = new MockEnvironment();
+
+        assertThatThrownBy(() -> config.jwtSigningKey(properties(null, true), prod))
+                .hasMessageContaining("cannot be used in production");
+        assertThat(config.jwtSigningKey(properties(null, true), local)).isNotNull();
     }
 
     @Test
