@@ -1,6 +1,7 @@
 package io.github.surmani.ticketflow.auth.web;
 
 import io.github.surmani.ticketflow.auth.login.LoginFailedException;
+import io.github.surmani.ticketflow.auth.ratelimit.RateLimitExceededException;
 import io.github.surmani.ticketflow.auth.security.PasswordHashingLimiter.HashingCapacityExceededException;
 import io.github.surmani.ticketflow.auth.session.InvalidRefreshTokenException;
 import io.github.surmani.ticketflow.auth.verification.InvalidVerificationTokenException;
@@ -98,6 +99,17 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 HttpStatus.BAD_REQUEST, "The verification link is invalid or has expired. Request a new one.");
         problem.setTitle("Invalid verification link");
         return problem;
+    }
+
+    /** Rate limit or login lockout: the same answer for both, so a lockout reveals nothing about the account. */
+    @ExceptionHandler(RateLimitExceededException.class)
+    ResponseEntity<ProblemDetail> handleRateLimitExceeded(RateLimitExceededException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Please try again later.");
+        problem.setTitle("Too many requests");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfterSeconds()))
+                .body(problem);
     }
 
     /** The service is busy hashing passwords: the client should retry a bit later. */

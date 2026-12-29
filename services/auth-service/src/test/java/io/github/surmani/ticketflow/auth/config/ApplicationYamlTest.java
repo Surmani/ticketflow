@@ -30,10 +30,15 @@ class ApplicationYamlTest {
                         "auth.jwt.private-key-location",
                         "auth.jwt.ephemeral-key",
                         "auth.refresh-token.ttl",
+                        "auth.rate-limit.login-per-ip.requests",
+                        "auth.rate-limit.login-per-account.period",
+                        "auth.rate-limit.lockout.max-failures",
+                        "spring.data.redis.password",
                         "auth.verification.token-validity",
                         "spring.datasource.password")
                 .doesNotContain("auth.refresh-token.private-key-location", "auth.refresh-token.ephemeral-key");
         assertThat(yaml.getProperty("auth.jwt.private-key-location")).hasToString("${AUTH_JWT_PRIVATE_KEY_LOCATION:}");
+        assertThat(yaml.getProperty("spring.data.redis.password")).hasToString("${REDIS_PASSWORD:}");
         assertThat(yaml.getProperty("auth.jwt.ephemeral-key")).hasToString("${AUTH_JWT_EPHEMERAL_KEY:false}");
     }
 }

@@ -17,6 +17,7 @@
 
     <properties>
         <bouncycastle.version>1.87</bouncycastle.version>
+        <bucket4j.version>8.24.0</bucket4j.version>
     </properties>
 
     <dependencies>
@@ -36,6 +37,16 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+        <!-- Rate limiting and temporary lockout, shared by every instance through Redis -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-lettuce</artifactId>
+            <version>${bucket4j.version}</version>
         </dependency>
         <!-- Required by Spring Security's Argon2PasswordEncoder -->
         <dependency>

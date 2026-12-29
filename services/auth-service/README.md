@@ -97,6 +97,35 @@ passwords ([source](src/main/resources/security/README.md)). No composition rule
 - **Key rotation (planned):** consumers may cache the JWKS for 15 minutes and tokens live 15 minutes, so a new key
   must be published next to the previous public key for at least 30 minutes before the old one is removed.
 
+## Brute-force protection
+State lives in Redis (Bucket4j token buckets), so the limits hold across every instance of the service.
+
+| Endpoint | Limit (default, `auth.rate-limit.*`) |
+|---|---|
+| `POST /login` | 20 per minute per IP, and 10 per 15 minutes per e-mail (from any IP) |
+| `POST /register` | 10 per hour per IP |
+| `POST /verify-email/resend` | 5 per 15 minutes per IP, and 3 per 15 minutes per e-mail |
+| `POST /refresh`, `/logout`, `/verify-email` | 60 per minute per IP |
+
+- Over the limit: `429 Too many requests` with `Retry-After` (seconds).
+- **Temporary lockout:** after **5 failed logins** for an e-mail within 15 minutes, that e-mail cannot log in for
+  **15 minutes**, even with the right password, and the password is not even checked (no Argon2id cost).
+- **No user enumeration:** limits and the lockout are keyed by e-mail whether or not an account exists, and the
+  lockout answers exactly like a rate limit. Unknown e-mails still run a password hash check, so "unknown e-mail" and
+  "wrong password" get the same `401` in about the same time (tested).
+- **Lockout as a weapon:** anyone can lock an e-mail by failing on purpose. That is why the lockout is short, ends by
+  itself and does not touch the account in the database; the per-IP limit slows down a single attacker doing it.
+- **IPv6:** a client counts as its whole `/64` network, since one client usually owns one.
+- **Privacy:** Redis keys hold only SHA-256 hashes of e-mails and IPs, never the values.
+- **Redis down:** requests are allowed (fail open) so that login keeps working, an error is logged, and the actuator
+  health turns `DOWN`. After a failure, Redis is skipped for 5 seconds so requests do not wait for timeouts. The
+  Argon2id concurrency limit still caps the load.
+- **Client IP:** by default, the TCP remote address. `X-Forwarded-For` is ignored, since any client can forge it.
+  **Behind a gateway or load balancer** every client would then share the proxy's address, and the per-IP limits would
+  become one global budget. In that deployment set `AUTH_FORWARD_HEADERS_STRATEGY=native` and `AUTH_TRUSTED_PROXIES` to
+  a regex of the proxies' addresses (for example `10\.0\.1\.\d+`): Tomcat then takes the client address from
+  `X-Forwarded-For`, but only for requests coming from those proxies. Both cases are tested over real HTTP.
+
 ## Refresh tokens and sessions
 - Opaque, 256 bits from `SecureRandom`; only the **SHA-256 hash** is stored (`refresh_tokens`). Valid for **7 days**
   (`auth.refresh-token.ttl`).
@@ -161,7 +190,7 @@ Without either setting, the service refuses to start.
 - Only `health` and `info` actuator endpoints are exposed, without details.
 
 ## Run locally
-With the infrastructure running (`docker compose up -d postgres`, see the [root README](../../README.md)):
+With the infrastructure running (`docker compose up -d postgres redis mailpit`, see the [root README](../../README.md)):
 
 ```bash
 # Linux/macOS: load the variables from .env first
@@ -178,7 +207,7 @@ Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object { $k,
 ```
 
 Then open http://localhost:8081/actuator/health. E-mails sent by the service appear in Mailpit at
-http://localhost:8025 (start it with `docker compose up -d postgres mailpit`).
+http://localhost:8025 (started by the command above).
 
 ## Tests
 ```bash
