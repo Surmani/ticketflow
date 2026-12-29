@@ -1,0 +1,39 @@
+package io.github.surmani.ticketflow.auth.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.EnumerablePropertySource;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
+
+/**
+ * Guards the structure of application.yml: a property nested under the wrong key is silently ignored by Spring, and
+ * environment variables bind by name even then, so the other tests would not notice.
+ */
+class ApplicationYamlTest {
+
+    @Test
+    void securitySettingsAreUnderTheExpectedKeys() throws IOException {
+        List<PropertySource<?>> sources =
+                new YamlPropertySourceLoader().load("application.yml", new ClassPathResource("application.yml"));
+        EnumerablePropertySource<?> yaml = (EnumerablePropertySource<?>) sources.getFirst();
+
+        assertThat(yaml.getPropertyNames())
+                .contains(
+                        "auth.jwt.issuer",
+                        "auth.jwt.audience",
+                        "auth.jwt.access-token-ttl",
+                        "auth.jwt.private-key-location",
+                        "auth.jwt.ephemeral-key",
+                        "auth.refresh-token.ttl",
+                        "auth.verification.token-validity",
+                        "spring.datasource.password")
+                .doesNotContain("auth.refresh-token.private-key-location", "auth.refresh-token.ephemeral-key");
+        assertThat(yaml.getProperty("auth.jwt.private-key-location")).hasToString("${AUTH_JWT_PRIVATE_KEY_LOCATION:}");
+        assertThat(yaml.getProperty("auth.jwt.ephemeral-key")).hasToString("${AUTH_JWT_EPHEMERAL_KEY:false}");
+    }
+}

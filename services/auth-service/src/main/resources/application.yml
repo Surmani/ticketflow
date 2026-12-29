@@ -45,13 +45,13 @@ auth:
     issuer: ${AUTH_JWT_ISSUER:http://localhost:8081}
     audience: ticketflow
     access-token-ttl: 15m
-  refresh-token:
-    ttl: 7d
     # PEM file with the RSA private key (PKCS#8), outside the repository, e.g. file:./secrets/jwt-private.pem.
     # In production it comes from a secret manager. Never commit a private key.
     private-key-location: ${AUTH_JWT_PRIVATE_KEY_LOCATION:}
     # Local development only: generate a temporary key in memory at startup (tokens stop working on restart).
     ephemeral-key: ${AUTH_JWT_EPHEMERAL_KEY:false}
+  refresh-token:
+    ttl: 7d
 
 server:
   port: ${AUTH_SERVICE_PORT:8081}
