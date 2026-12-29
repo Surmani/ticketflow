@@ -50,6 +50,8 @@ auth:
     private-key-location: ${AUTH_JWT_PRIVATE_KEY_LOCATION:}
     # Local development only: generate a temporary key in memory at startup (tokens stop working on restart).
     ephemeral-key: ${AUTH_JWT_EPHEMERAL_KEY:false}
+  refresh-token:
+    ttl: 7d
 
 server:
   port: ${AUTH_SERVICE_PORT:8081}

@@ -1,5 +1,6 @@
 package io.github.surmani.ticketflow.auth.login;
 
+import io.github.surmani.ticketflow.auth.session.TokenResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -19,10 +20,10 @@ class LoginController {
         this.loginService = loginService;
     }
 
-    /** Returns an access token; the response is never cached, since it contains a credential. */
+    /** Returns an access token and a refresh token; never cached, since it contains credentials. */
     @PostMapping("/login")
-    ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        LoginResponse response = LoginResponse.of(loginService.login(request.email(), request.password()));
+    ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
+        TokenResponse response = loginService.login(request.email(), request.password());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
     }
 }

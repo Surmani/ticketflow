@@ -3,6 +3,7 @@ package io.github.surmani.ticketflow.auth.verification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import io.github.surmani.ticketflow.auth.security.OpaqueTokens;
 import io.github.surmani.ticketflow.auth.support.AuthServiceIntegrationTest;
 import io.github.surmani.ticketflow.auth.support.Mailpit;
 import io.github.surmani.ticketflow.auth.user.UserRepository;
@@ -73,7 +74,7 @@ class EmailVerificationIT {
         String token = registerAndReadToken();
 
         List<String> stored = jdbc.queryForList("select token_hash from email_verification_tokens", String.class);
-        assertThat(stored).containsExactly(VerificationTokens.hash(token)).doesNotContain(token);
+        assertThat(stored).containsExactly(OpaqueTokens.hash(token)).doesNotContain(token);
     }
 
     @Test
@@ -100,7 +101,7 @@ class EmailVerificationIT {
 
     @Test
     void unknownAndMalformedTokensGetTheSameAnswer() {
-        MvcTestResult unknown = verify(VerificationTokens.generate());
+        MvcTestResult unknown = verify(OpaqueTokens.generate());
         MvcTestResult malformed = verify("not-a-token");
 
         assertThat(unknown).hasStatus(400);

@@ -1,6 +1,7 @@
 package io.github.surmani.ticketflow.auth.verification;
 
 import io.github.surmani.ticketflow.auth.mail.VerificationEmailRequested;
+import io.github.surmani.ticketflow.auth.security.OpaqueTokens;
 import io.github.surmani.ticketflow.auth.user.User;
 import io.github.surmani.ticketflow.auth.user.UserRepository;
 import io.github.surmani.ticketflow.auth.user.UserStatus;
@@ -49,8 +50,8 @@ public class EmailVerificationService {
         users.findByIdForUpdate(user.getId()).orElseThrow();
         Instant now = clock.instant();
         tokens.invalidateUnusedTokens(user.getId(), now);
-        String token = VerificationTokens.generate();
-        tokens.save(new EmailVerificationToken(user, VerificationTokens.hash(token), now, now.plus(tokenValidity)));
+        String token = OpaqueTokens.generate();
+        tokens.save(new EmailVerificationToken(user, OpaqueTokens.hash(token), now, now.plus(tokenValidity)));
         events.publishEvent(new VerificationEmailRequested(user.getEmail(), token));
     }
 
@@ -81,10 +82,10 @@ public class EmailVerificationService {
      */
     @Transactional(noRollbackFor = InvalidVerificationTokenException.class)
     public void verify(String token) {
-        if (!VerificationTokens.hasValidFormat(token)) {
+        if (!OpaqueTokens.hasValidFormat(token)) {
             throw new InvalidVerificationTokenException();
         }
-        EmailVerificationToken verification = tokens.findByTokenHashForUpdate(VerificationTokens.hash(token))
+        EmailVerificationToken verification = tokens.findByTokenHashForUpdate(OpaqueTokens.hash(token))
                 .orElseThrow(InvalidVerificationTokenException::new);
         Instant now = clock.instant();
         if (!verification.isUsable(now)) {

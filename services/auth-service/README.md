@@ -51,10 +51,27 @@ the same too.
 ```json
 { "email": "ana@example.com", "password": "violet-tram-orbit-77" }
 ```
-- `200 OK` (`Cache-Control: no-store`): `{ "accessToken": "<JWT>", "tokenType": "Bearer", "expiresIn": 900 }`
+- `200 OK` (`Cache-Control: no-store`):
+  `{ "accessToken": "<JWT>", "tokenType": "Bearer", "expiresIn": 900, "refreshToken": "<opaque>", "refreshExpiresIn": 604800 }`
 - `401`: same answer for an unknown e-mail and a wrong password (same response time too).
 - `403 Account not active` / `403 Account locked`: only when the password is **correct**. The account status is
   checked after the password, so it reveals nothing to someone who does not know it.
+
+### `POST /api/v1/auth/refresh`
+```json
+{ "refreshToken": "<refresh token>" }
+```
+Returns a new access token **and a new refresh token** (same body as login). The presented refresh token stops
+working. `401` for any unusable token (unknown, expired, revoked, reused, or the account is no longer active).
+
+### `POST /api/v1/auth/logout`
+```json
+{ "refreshToken": "<refresh token>" }
+```
+Ends that session (device). Always `204`, also for an unknown or already revoked token.
+
+### `POST /api/v1/auth/logout-all`
+Requires `Authorization: Bearer <accessToken>`. Ends every session of the user ("log out from all devices"). `204`.
 
 ### `GET /api/v1/users/me`
 Requires `Authorization: Bearer <accessToken>`. Returns the account of the token's user; `401` without a valid token,
@@ -68,7 +85,7 @@ passwords ([source](src/main/resources/security/README.md)). No composition rule
 
 ## Access tokens (JWT)
 - **RS256**: signed with an RSA private key that only the auth-service has; anyone can verify with the public key.
-- Valid for **15 minutes** (`auth.jwt.access-token-ttl`). Refresh tokens come in #15.
+- Valid for **15 minutes** (`auth.jwt.access-token-ttl`); clients get a new one with the refresh token.
 - Claims: `sub` (user id), `roles`, `iss`, `aud` (`ticketflow`), `iat`, `exp`, `jti`. **No e-mail or other personal
   data**: a JWT is signed, not encrypted, so anyone holding it can read it.
 - Incoming tokens are checked for signature, expiry, issuer and audience; unsigned (`alg: none`) and tampered
@@ -79,6 +96,21 @@ passwords ([source](src/main/resources/security/README.md)). No composition rule
   why access tokens are short-lived. The auth-service's own `/users/me` checks the account status on every call.
 - **Key rotation (planned):** consumers may cache the JWKS for 15 minutes and tokens live 15 minutes, so a new key
   must be published next to the previous public key for at least 30 minutes before the old one is removed.
+
+## Refresh tokens and sessions
+- Opaque, 256 bits from `SecureRandom`; only the **SHA-256 hash** is stored (`refresh_tokens`). Valid for **7 days**
+  (`auth.refresh-token.ttl`).
+- **Rotation:** every refresh replaces the token, so each refresh token works **once**.
+- **Reuse detection:** each login starts a *family* (one session, one device). If a token that was already replaced
+  is presented again, someone holds a copy of it. The legitimate client and an attacker cannot be told apart, so the
+  **whole family is revoked** and the user must log in again. Other devices are not affected.
+- Concurrent refreshes with the same token: the row is locked, so at most one succeeds; the others count as reuse.
+  Clients must therefore refresh one request at a time.
+- `logout` revokes the session of the token; `logout-all` revokes every session. Access tokens already issued keep
+  working until they expire (at most 15 minutes), see the revocation window above.
+- Tokens travel in JSON bodies, not cookies, so the API stays free of CSRF (see the security notes). The frontend
+  keeps the refresh token out of `localStorage` (planned in M5).
+- A locked or disabled account cannot refresh; its session is revoked on the first attempt.
 
 ### Signing key
 The private key is **never committed** (`*.pem` and `secrets/` are git-ignored) and is never logged. It is read from
@@ -111,6 +143,7 @@ Without either setting, the service refuses to start.
   `status` (`PENDING_VERIFICATION`, `ACTIVE`, `LOCKED`, `DISABLED`), `created_at`, `updated_at`, `version`
 - **user_roles**: `CUSTOMER`, `ORGANIZER`, `ADMIN`
 - **email_verification_tokens**: `user_id`, `token_hash` (SHA-256), `expires_at`, `used_at`
+- **refresh_tokens**: `user_id`, `family_id`, `token_hash` (SHA-256), `expires_at`, `replaced_at`, `revoked_at`
 
 ## Security
 - Passwords are stored **only as a one-way hash**: Argon2id with the OWASP parameters (19 MiB, 2 iterations,
