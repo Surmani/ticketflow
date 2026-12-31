@@ -25,8 +25,8 @@ microservices, real concurrency control, automated testing and a complete CI/CD 
   customers never buy the same seat, proven by a test with 100 concurrent virtual threads *(planned)*
 - **Event-driven microservices:** Kafka with the transactional outbox pattern *(planned)*
 - **AI assistant:** natural-language event search with Spring AI *(planned)*
-- **Quality gates on every push:** formatting, static analysis, unit and integration tests, CodeQL and
-  dependency scanning
+- **Quality gates on every push:** formatting, static analysis, unit and integration tests with a JaCoCo coverage
+  gate (80%), CodeQL and dependency scanning
 
 ## Architecture
 

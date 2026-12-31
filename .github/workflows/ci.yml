@@ -44,6 +44,30 @@ jobs:
       - name: Integration tests
         run: ./mvnw -B -ntp verify -DskipUnitTests
 
+      # Totals of the merged JaCoCo report (unit + integration tests) in the job summary
+      - name: Coverage summary
+        if: always()
+        run: |
+          for csv in $(find . -path '*/target/site/jacoco-merged/jacoco.csv'); do
+            module=$(echo "$csv" | sed -E 's#^\./##; s#/target/.*##')
+            awk -F, -v m="$module" 'NR > 1 { lm += $8; lc += $9; bm += $6; bc += $7 }
+              function pct(c, t) { return t == 0 ? "n/a" : sprintf("%.1f%%", 100 * c / t) }
+              END { printf "| %s | %s | %s |\n", m, pct(lc, lm + lc), pct(bc, bm + bc) }' "$csv"
+          done > coverage.md
+          if [ -s coverage.md ]; then
+            { echo "### Coverage (minimum 80%)"; echo "| Module | Lines | Branches |"; echo "| --- | --- | --- |"
+              cat coverage.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: "**/target/site/jacoco-merged/"
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
