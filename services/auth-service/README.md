@@ -112,6 +112,24 @@ passwords ([source](src/main/resources/security/README.md)). No composition rule
 - **Key rotation (planned):** consumers may cache the JWKS for 15 minutes and tokens live 15 minutes, so a new key
   must be published next to the previous public key for at least 30 minutes before the old one is removed.
 
+## HTTP hardening
+- **Security headers** on every response: `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; ...`
+  (the API returns only JSON, so nothing may load), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`.
+  `Strict-Transport-Security` (1 year, subdomains) is sent on HTTPS requests. Responses are `no-store`, except the
+  public JWKS.
+- **CORS:** browsers may call the API only from the exact origins in `AUTH_CORS_ALLOWED_ORIGINS` (comma-separated,
+  default `http://localhost:4200`); wildcards are refused at startup. No credentials (the API uses bearer tokens, not
+  cookies), only the methods and headers it uses. Other origins get `403`.
+- **Request size:** bodies over 16 KB get `413` before they are parsed, also when sent chunked; headers over 16 KB are
+  refused by Tomcat.
+- **Errors never expose internals:** fixed texts in RFC 9457 problem responses, no exception class, message, stack
+  trace or HTML error page. The full error goes to the log only.
+- **Log masking** (safety net): every log line and stack trace goes through `LogMasker`, which hides passwords and
+  other secrets in `key=value` or JSON form, bearer tokens, JWTs, card numbers (Luhn-checked, last 4 digits kept) and
+  e-mail addresses (`l***@example.com`). The code never logs these on purpose; this catches mistakes such as a library
+  putting a connection string or a request body in an exception message.
+
 ## Roles and admin API (RBAC)
 Roles: `CUSTOMER` (default for new accounts), `ORGANIZER` (creates events) and `ADMIN`. They travel in the access
 token's `roles` claim and are enforced with `@PreAuthorize`, on the admin **controller and service** (so no other code
