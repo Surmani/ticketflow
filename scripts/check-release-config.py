@@ -25,11 +25,24 @@ def text(root, path):
     return None if node is None else (node.text or "").strip()
 
 
+class PomError(Exception):
+    pass
+
+
+def parse(pom):
+    try:
+        return ET.parse(pom).getroot()
+    except FileNotFoundError:
+        raise PomError(f"{pom} not found (listed as a module)") from None
+    except ET.ParseError as e:
+        raise PomError(f"{pom} is not valid XML: {e}") from None
+
+
 def module_poms(pom):
-    """Every module pom under {@code pom}, depth first, as paths relative to the repository root."""
+    """Every module pom under pom, depth first, as paths relative to the repository root."""
     found = []
     base = posixpath.dirname(pom)
-    for module in ET.parse(pom).getroot().findall("m:modules/m:module", NS):
+    for module in parse(pom).findall("m:modules/m:module", NS):
         child = posixpath.normpath(posixpath.join(base, (module.text or "").strip(), "pom.xml"))
         found.append(child)
         found.extend(module_poms(child))
@@ -37,9 +50,17 @@ def module_poms(pom):
 
 
 def main():
+    try:
+        return check()
+    except PomError as e:
+        print(f"::error::{e}")
+        return 1
+
+
+def check():
     version = load_json(".release-please-manifest.json")["."]
     listed = {f["path"] for f in load_json("release-please-config.json")["packages"]["."]["extra-files"]}
-    root_version = text(ET.parse("pom.xml").getroot(), "m:version")
+    root_version = text(parse("pom.xml"), "m:version")
 
     errors = []
     if "pom.xml" not in listed:
@@ -48,7 +69,7 @@ def main():
         errors.append(f"pom.xml has version {root_version}, the release manifest says {version}")
     modules = module_poms("pom.xml")
     for pom in modules:
-        parent_version = text(ET.parse(pom).getroot(), "m:parent/m:version")
+        parent_version = text(parse(pom), "m:parent/m:version")
         if pom not in listed:
             errors.append(f"{pom} is not in release-please-config.json extra-files (parent version xpath)")
         if parent_version != root_version:
