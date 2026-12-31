@@ -334,5 +334,24 @@ http://localhost:8025 (started by the command above).
 ```bash
 ./mvnw -pl services/auth-service -am verify
 ```
-Integration tests (`*IT`) start a real PostgreSQL and a real SMTP server (Mailpit) with Testcontainers, so Docker
-must be running.
+- **Unit tests** (`*Test`, JUnit 5 + Mockito) run with Surefire; **integration tests** (`*IT`) run with Failsafe and
+  start a real PostgreSQL, Redis and SMTP server (Mailpit) with Testcontainers, so Docker must be running. No mocks
+  for the database: migrations, locks, triggers and constraints are tested for real.
+- **Coverage:** JaCoCo merges both runs. The build **fails** below 80% of lines or 80% of branches. Report:
+  `services/auth-service/target/site/jacoco-merged/index.html` (also uploaded by CI as the `coverage-report`
+  artifact, with the totals in the job summary).
+
+Security tests (all through the full HTTP stack unless noted):
+
+| Threat | Test |
+| --- | --- |
+| Expired, altered (payload or signature), unsigned (`alg: none`), other-key, HS256-with-public-key, wrong issuer or audience token | `BearerTokenSecurityIT` |
+| Token in the URL or in a non-Bearer header | `BearerTokenSecurityIT` |
+| Wrong role (customer/organizer on admin endpoints) | `BearerTokenSecurityIT`, `AdminUsersIT` |
+| Refresh token reuse (theft), concurrent refreshes, expired refresh token | `SessionIT` |
+| Deleted, locked or inactive account with a still-valid token | `LoginIT`, `AdminUsersIT` |
+| User enumeration (same answer and timing for unknown e-mail) | `LoginIT`, `RegistrationIT`, `PasswordResetIT` |
+| Brute force, lockout, spoofed `X-Forwarded-For` | `RateLimitIT`, `TrustedProxyIT`, `UntrustedForwardedHeaderIT` |
+| Removing the last admin, two admins racing | `AdminUsersIT` |
+| Headers, CORS, oversized bodies, internals in errors, secrets in logs | `HardeningIT`, `ChunkedBodyLimitIT`, `LogMaskerTest` |
+| Audit log tampering, sensitive data in audit events | `AuditLogIT` |
