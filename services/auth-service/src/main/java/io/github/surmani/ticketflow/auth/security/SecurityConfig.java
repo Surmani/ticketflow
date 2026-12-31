@@ -87,7 +87,6 @@ public class SecurityConfig {
                 .build();
     }
 
-    /** Maps the {@code roles} claim to Spring Security authorities ({@code ROLE_CUSTOMER}, ...). */
     /**
      * CORS for the frontend: exact origins only, bearer tokens instead of cookies (no credentials), and only the
      * methods and headers the API uses.
@@ -106,6 +105,7 @@ public class SecurityConfig {
         return source;
     }
 
+    /** Maps the {@code roles} claim to Spring Security authorities ({@code ROLE_CUSTOMER}, ...). */
     static JwtAuthenticationConverter rolesConverter() {
         JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
         authorities.setAuthoritiesClaimName(AccessTokenService.ROLES_CLAIM);

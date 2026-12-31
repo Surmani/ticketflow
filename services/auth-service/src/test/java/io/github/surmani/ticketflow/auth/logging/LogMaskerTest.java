@@ -62,6 +62,15 @@ class LogMaskerTest {
     }
 
     @Test
+    void longQuotedValuesDoNotBreakMasking() {
+        String huge = "x".repeat(50_000) + "\\\"" + "y".repeat(50_000);
+
+        assertThat(LogMasker.mask("{\"password\":\"" + huge + "\"} after"))
+                .isEqualTo("{\"password\":\"[REDACTED]\"} after");
+        assertThat(LogMasker.mask("note: " + "z".repeat(200_000))).hasSize(200_006);
+    }
+
+    @Test
     void luhn() {
         assertThat(LogMasker.passesLuhn("4111111111111111")).isTrue();
         assertThat(LogMasker.passesLuhn("4111111111111112")).isFalse();

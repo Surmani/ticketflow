@@ -14,6 +14,9 @@ public final class LogMasker {
 
     static final String REDACTED = "[REDACTED]";
 
+    /** Logged instead of the line if masking itself ever fails: a line that cannot be masked is not logged as is. */
+    static final String MASKING_FAILED = "[log line hidden: masking failed]";
+
     private static final Pattern JWT = Pattern.compile("\\beyJ[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]*");
 
     private static final Pattern BEARER = Pattern.compile("(?i)\\b(bearer\\s+)[A-Za-z0-9._~+/=-]+");
@@ -21,7 +24,10 @@ public final class LogMasker {
     private static final Pattern SECRET_FIELD = Pattern.compile(
             "(?i)(\"?\\b(?:password|newPassword|passwd|pwd|secret|clientSecret|apiKey|api[_-]key|token|accessToken"
                     + "|refreshToken|authorization|cardNumber|card[_-]number|pan|cvv|cvc)\\b\"?\\s*[:=]\\s*)"
-                    + "(\"(?:[^\"\\\\]|\\\\.)*\"|[^\\s,;&}\\]]+)");
+                    // Possessive quantifiers and no alternation inside the repetition: linear time and no deep
+                    // recursion, so a very
+                    // long quoted value cannot overflow the stack.
+                    + "(\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"|[^\\s,;&}\\]]++)");
 
     private static final Pattern CARD = Pattern.compile("(?<![\\d-])(?:\\d[ -]?){12,18}\\d(?![\\d-])");
 
@@ -35,6 +41,14 @@ public final class LogMasker {
         if (text == null || text.isEmpty()) {
             return text;
         }
+        try {
+            return maskOrThrow(text);
+        } catch (RuntimeException | StackOverflowError e) {
+            return MASKING_FAILED;
+        }
+    }
+
+    private static String maskOrThrow(String text) {
         String masked = JWT.matcher(text).replaceAll("[JWT]");
         masked = BEARER.matcher(masked).replaceAll("$1" + REDACTED);
         masked = SECRET_FIELD.matcher(masked).replaceAll(match -> {

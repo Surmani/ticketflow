@@ -48,7 +48,9 @@ class HardeningIT {
                     .hasHeader("X-Content-Type-Options", "nosniff")
                     .hasHeader("X-Frame-Options", "DENY")
                     .hasHeader("Referrer-Policy", "no-referrer")
-                    .containsHeader("Permissions-Policy");
+                    .hasHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+                    .hasHeader("Cross-Origin-Opener-Policy", "same-origin")
+                    .hasHeader("Cross-Origin-Resource-Policy", "same-site");
         }
     }
 

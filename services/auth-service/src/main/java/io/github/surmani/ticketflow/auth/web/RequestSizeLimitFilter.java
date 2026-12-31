@@ -7,7 +7,11 @@ import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -20,7 +24,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Rejects request bodies larger than {@code auth.http.max-request-body} with {@code 413}, before anything parses them.
  * Every request of this API is a small JSON document, so a large body can only waste memory and CPU. Bodies without a
- * declared length (chunked) are counted while they are read.
+ * declared length (chunked) are counted while they are read, as bytes or as text. Form parameters are not used by this
+ * API; Tomcat's own form size limit applies to them.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -85,6 +90,14 @@ class RequestSizeLimitFilter extends OncePerRequestFilter {
                 stream = new LimitedStream(super.getInputStream(), maxBytes);
             }
             return stream;
+        }
+
+        /** Reads through the limited stream too, so a body read as text is counted the same way. */
+        @Override
+        public BufferedReader getReader() throws IOException {
+            String encoding = getCharacterEncoding();
+            Charset charset = encoding == null ? StandardCharsets.UTF_8 : Charset.forName(encoding);
+            return new BufferedReader(new InputStreamReader(getInputStream(), charset));
         }
     }
 
