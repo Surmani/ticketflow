@@ -1,5 +1,7 @@
 package io.github.surmani.ticketflow.auth.login;
 
+import io.github.surmani.ticketflow.auth.audit.AuditEventType;
+import io.github.surmani.ticketflow.auth.audit.AuditLog;
 import io.github.surmani.ticketflow.auth.jwt.AccessTokenService;
 import io.github.surmani.ticketflow.auth.login.LoginFailedException.Reason;
 import io.github.surmani.ticketflow.auth.ratelimit.LoginLockout;
@@ -33,6 +35,7 @@ public class LoginService {
     private final RefreshTokenService refreshTokens;
     private final RateLimiter rateLimiter;
     private final LoginLockout lockout;
+    private final AuditLog audit;
 
     LoginService(
             AuthenticationManager authenticationManager,
@@ -41,7 +44,8 @@ public class LoginService {
             AccessTokenService accessTokens,
             RefreshTokenService refreshTokens,
             RateLimiter rateLimiter,
-            LoginLockout lockout) {
+            LoginLockout lockout,
+            AuditLog audit) {
         this.authenticationManager = authenticationManager;
         this.hashingLimiter = hashingLimiter;
         this.users = users;
@@ -49,6 +53,7 @@ public class LoginService {
         this.refreshTokens = refreshTokens;
         this.rateLimiter = rateLimiter;
         this.lockout = lockout;
+        this.audit = audit;
     }
 
     /**
@@ -72,24 +77,35 @@ public class LoginService {
             // The account status is checked only after a correct password (see AuthenticationConfig).
             lockout.recordSuccess(email);
             LOG.info("Login refused: account locked");
+            audit.recordForEmail(AuditEventType.LOGIN_FAILED, email, "reason=ACCOUNT_LOCKED");
             throw new LoginFailedException(Reason.LOCKED);
         } catch (DisabledException e) {
             lockout.recordSuccess(email);
             LOG.info("Login refused: account not active");
+            audit.recordForEmail(AuditEventType.LOGIN_FAILED, email, "reason=ACCOUNT_NOT_ACTIVE");
             throw new LoginFailedException(Reason.NOT_ACTIVE);
         } catch (BadCredentialsException e) {
-            lockout.recordFailure(email);
+            recordFailure(email);
             LOG.info("Login failed: bad credentials");
+            audit.recordForEmail(AuditEventType.LOGIN_FAILED, email, "reason=BAD_CREDENTIALS");
             throw new LoginFailedException(Reason.BAD_CREDENTIALS);
         } catch (AuthenticationException e) {
-            lockout.recordFailure(email);
+            recordFailure(email);
             LOG.info("Login failed: {}", e.getClass().getSimpleName());
+            audit.recordForEmail(AuditEventType.LOGIN_FAILED, email, "reason=BAD_CREDENTIALS");
             throw new LoginFailedException(Reason.BAD_CREDENTIALS);
         }
         lockout.recordSuccess(email);
         User user = users.findByEmail(authentication.getName())
                 .orElseThrow(() -> new LoginFailedException(Reason.BAD_CREDENTIALS));
         LOG.info("Login succeeded: userId={}", user.getId());
+        audit.recordBySelf(AuditEventType.LOGIN_SUCCEEDED, user.getId(), null);
         return TokenResponse.of(accessTokens.issue(user), refreshTokens.startSession(user));
+    }
+
+    private void recordFailure(String email) {
+        if (lockout.recordFailure(email)) {
+            audit.recordForEmail(AuditEventType.LOGIN_LOCKOUT_STARTED, email, null);
+        }
     }
 }

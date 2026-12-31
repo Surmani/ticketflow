@@ -1,5 +1,7 @@
 package io.github.surmani.ticketflow.auth.session;
 
+import io.github.surmani.ticketflow.auth.audit.AuditEventType;
+import io.github.surmani.ticketflow.auth.audit.AuditLog;
 import io.github.surmani.ticketflow.auth.security.OpaqueTokens;
 import io.github.surmani.ticketflow.auth.user.User;
 import io.github.surmani.ticketflow.auth.user.UserStatus;
@@ -29,11 +31,17 @@ public class RefreshTokenService {
     private final RefreshTokenRepository tokens;
     private final Clock clock;
     private final Duration ttl;
+    private final AuditLog audit;
 
-    RefreshTokenService(RefreshTokenRepository tokens, Clock clock, @Value("${auth.refresh-token.ttl}") Duration ttl) {
+    RefreshTokenService(
+            RefreshTokenRepository tokens,
+            Clock clock,
+            @Value("${auth.refresh-token.ttl}") Duration ttl,
+            AuditLog audit) {
         this.tokens = tokens;
         this.clock = clock;
         this.ttl = ttl;
+        this.audit = audit;
     }
 
     /** The result of a successful rotation: the account and its new refresh token. */
@@ -62,6 +70,8 @@ public class RefreshTokenService {
             LOG.warn(
                     "Refresh token reuse detected, session revoked: userId={}",
                     token.getUser().getId());
+            audit.record(
+                    AuditEventType.REFRESH_TOKEN_REUSE_DETECTED, token.getUser().getId(), null);
             throw new InvalidRefreshTokenException();
         }
         User user = token.getUser();
@@ -79,6 +89,7 @@ public class RefreshTokenService {
         find(presentedToken).ifPresent(token -> {
             tokens.revokeFamily(token.getFamilyId(), clock.instant());
             LOG.info("Session ended: userId={}", token.getUser().getId());
+            audit.recordBySelf(AuditEventType.SESSION_ENDED, token.getUser().getId(), null);
         });
     }
 
@@ -87,6 +98,7 @@ public class RefreshTokenService {
     public void endAllSessions(UUID userId) {
         int revoked = tokens.revokeAllOfUser(userId, clock.instant());
         LOG.info("All sessions ended: userId={}, tokensRevoked={}", userId, revoked);
+        audit.record(AuditEventType.ALL_SESSIONS_ENDED, userId, "tokensRevoked=" + revoked);
     }
 
     private Optional<RefreshToken> find(String presentedToken) {

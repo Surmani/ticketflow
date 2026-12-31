@@ -57,8 +57,10 @@ public class LoginLockout {
         }
     }
 
-    /** Records a failed login; locks the e-mail when there were too many. */
-    public void recordFailure(String email) {
+    /**
+     * Records a failed login; locks the e-mail when there were too many. Returns true if this failure started a lock.
+     */
+    public boolean recordFailure(String email) {
         Long failures = circuitBreaker.call(
                 "login lockout",
                 () -> redis.execute(
@@ -68,9 +70,11 @@ public class LoginLockout {
                         String.valueOf(settings.maxFailures()),
                         String.valueOf(settings.duration().toMillis())),
                 null);
-        if (failures != null && failures >= settings.maxFailures()) {
+        boolean locked = failures != null && failures >= settings.maxFailures();
+        if (locked) {
             LOG.warn("Login temporarily locked after {} failed attempts", failures);
         }
+        return locked;
     }
 
     /** Clears the failure count after a correct password. */

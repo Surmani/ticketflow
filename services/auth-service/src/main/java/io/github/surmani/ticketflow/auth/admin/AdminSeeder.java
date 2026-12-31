@@ -1,5 +1,7 @@
 package io.github.surmani.ticketflow.auth.admin;
 
+import io.github.surmani.ticketflow.auth.audit.AuditEventType;
+import io.github.surmani.ticketflow.auth.audit.AuditLog;
 import io.github.surmani.ticketflow.auth.security.PasswordPolicy;
 import io.github.surmani.ticketflow.auth.user.Role;
 import io.github.surmani.ticketflow.auth.user.User;
@@ -33,18 +35,21 @@ class AdminSeeder implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicy passwordPolicy;
     private final TransactionTemplate transaction;
+    private final AuditLog audit;
 
     AdminSeeder(
             AdminSeedProperties seed,
             UserRepository users,
             PasswordEncoder passwordEncoder,
             PasswordPolicy passwordPolicy,
-            TransactionTemplate transaction) {
+            TransactionTemplate transaction,
+            AuditLog audit) {
         this.seed = seed;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.passwordPolicy = passwordPolicy;
         this.transaction = transaction;
+        this.audit = audit;
     }
 
     @Override
@@ -70,7 +75,9 @@ class AdminSeeder implements ApplicationRunner {
                 User user = User.register(seed.email(), passwordHash);
                 user.changeStatus(UserStatus.ACTIVE);
                 user.grantRole(Role.ADMIN);
-                return users.saveAndFlush(user);
+                User saved = users.saveAndFlush(user);
+                audit.record(AuditEventType.ADMIN_SEEDED, saved.getId(), null);
+                return saved;
             });
             LOG.warn(
                     "Admin account created: userId={}. Remove ADMIN_SEED_PASSWORD from the environment now.",

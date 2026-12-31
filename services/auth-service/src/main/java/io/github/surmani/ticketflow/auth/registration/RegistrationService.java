@@ -1,5 +1,7 @@
 package io.github.surmani.ticketflow.auth.registration;
 
+import io.github.surmani.ticketflow.auth.audit.AuditEventType;
+import io.github.surmani.ticketflow.auth.audit.AuditLog;
 import io.github.surmani.ticketflow.auth.mail.SignUpAttemptNoticeRequested;
 import io.github.surmani.ticketflow.auth.security.PasswordHashingLimiter;
 import io.github.surmani.ticketflow.auth.user.User;
@@ -31,6 +33,7 @@ public class RegistrationService {
     private final EmailVerificationService verificationService;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate transaction;
+    private final AuditLog audit;
 
     public RegistrationService(
             UserRepository users,
@@ -38,13 +41,15 @@ public class RegistrationService {
             PasswordHashingLimiter hashingLimiter,
             EmailVerificationService verificationService,
             ApplicationEventPublisher events,
-            TransactionTemplate transaction) {
+            TransactionTemplate transaction,
+            AuditLog audit) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.hashingLimiter = hashingLimiter;
         this.verificationService = verificationService;
         this.events = events;
         this.transaction = transaction;
+        this.audit = audit;
     }
 
     /**
@@ -69,6 +74,7 @@ public class RegistrationService {
                 User user = users.saveAndFlush(User.register(email, passwordHash));
                 verificationService.issueToken(user);
                 LOG.info("User registered: id={}", user.getId());
+                audit.recordBySelf(AuditEventType.USER_REGISTERED, user.getId(), null);
             });
         } catch (DataIntegrityViolationException concurrentRegistration) {
             // Another request registered the same e-mail between the check and the insert (unique index).

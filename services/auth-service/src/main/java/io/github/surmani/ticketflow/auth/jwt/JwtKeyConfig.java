@@ -54,7 +54,7 @@ public class JwtKeyConfig {
     private static final Logger LOG = LoggerFactory.getLogger(JwtKeyConfig.class);
 
     /** Spring profiles in which a temporary in-memory key is never allowed. */
-    static final String[] PRODUCTION_PROFILES = {"prod", "production"};
+    public static final String[] PRODUCTION_PROFILES = {"prod", "production"};
 
     @Bean
     RSAKey jwtSigningKey(JwtProperties properties, Environment environment) {
