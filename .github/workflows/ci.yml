@@ -51,7 +51,8 @@ jobs:
           for csv in $(find . -path '*/target/site/jacoco-merged/jacoco.csv'); do
             module=$(echo "$csv" | sed -E 's#^\./##; s#/target/.*##')
             awk -F, -v m="$module" 'NR > 1 { lm += $8; lc += $9; bm += $6; bc += $7 }
-              END { printf "| %s | %.1f%% | %.1f%% |\n", m, 100 * lc / (lm + lc), 100 * bc / (bm + bc) }' "$csv"
+              function pct(c, t) { return t == 0 ? "n/a" : sprintf("%.1f%%", 100 * c / t) }
+              END { printf "| %s | %s | %s |\n", m, pct(lc, lm + lc), pct(bc, bm + bc) }' "$csv"
           done > coverage.md
           if [ -s coverage.md ]; then
             { echo "### Coverage (minimum 80%)"; echo "| Module | Lines | Branches |"; echo "| --- | --- | --- |"

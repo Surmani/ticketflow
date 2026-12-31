@@ -120,6 +120,15 @@ class BearerTokenSecurityIT {
     }
 
     @Test
+    void tokenWithAnUnknownOrMissingKeyIdIsRefused() throws JOSEException {
+        RSAKey attackerKey = new RSAKeyGenerator(2048).keyID("attacker-key").generate();
+        RSAKey attackerKeyWithoutId = new RSAKeyGenerator(2048).generate();
+
+        assertRefusedEverywhere(rs256(attackerKey, claims(UnaryOperator.identity())), "unknown kid");
+        assertRefusedEverywhere(rs256(attackerKeyWithoutId, claims(UnaryOperator.identity())), "missing kid");
+    }
+
+    @Test
     void unsignedTokenIsRefused() {
         assertRefusedEverywhere(new PlainJWT(claims(UnaryOperator.identity())).serialize(), "alg none");
     }
