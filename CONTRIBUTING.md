@@ -98,6 +98,10 @@ Merging that PR creates the Git tag, the GitHub Release, updates `CHANGELOG.md` 
 The release PR stays open and accumulates changes; it is merged only at the end of a milestone,
 so each milestone ends with one release.
 
+**New Maven module?** Add its `pom.xml` to `extra-files` in `release-please-config.json` (parent version xpath, like
+the existing modules), or the release PR bumps only the parent and the build breaks. CI checks this with
+`scripts/check-release-config.py`.
+
 To force a specific version (only needed when the commits would not produce the desired one, as for the
 first release `v0.1.0`, whose commits are all `chore`/`ci`/`docs`), set `"release-as"` in
 `release-please-config.json`. **Remove it in a follow-up PR right after that release merges**, otherwise
