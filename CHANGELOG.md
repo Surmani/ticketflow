@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.2.0](https://github.com/Surmani/ticketflow/compare/v0.1.0...v0.2.0) (2026-12-31)
+
+
+### Features
+
+* **auth:** create auth-service with user model ([#63](https://github.com/Surmani/ticketflow/issues/63)) ([0a019f7](https://github.com/Surmani/ticketflow/commit/0a019f790407b272a5a1c877623d4658b093005a))
+* **auth:** e-mail verification with single-use hashed tokens ([#66](https://github.com/Surmani/ticketflow/issues/66)) ([420c06e](https://github.com/Surmani/ticketflow/commit/420c06ee00ae6de37c9ee740062e22776d48334f))
+* **auth:** login with RS256-signed JWT access tokens ([#67](https://github.com/Surmani/ticketflow/issues/67)) ([a1db578](https://github.com/Surmani/ticketflow/commit/a1db578b6dd75986896300131e9e3dd63204186c))
+* **auth:** password reset by e-mail that ends every session ([#70](https://github.com/Surmani/ticketflow/issues/70)) ([ee02245](https://github.com/Surmani/ticketflow/commit/ee022458be76c5084f24877e19918e7862fc1088))
+* **auth:** rate limiting and temporary lockout against brute force ([#69](https://github.com/Surmani/ticketflow/issues/69)) ([d9c16ad](https://github.com/Surmani/ticketflow/commit/d9c16adbcadb9769d72396a5b1463d568c66f26c))
+* **auth:** refresh tokens with rotation, reuse detection and logout ([#68](https://github.com/Surmani/ticketflow/issues/68)) ([dd5bb6e](https://github.com/Surmani/ticketflow/commit/dd5bb6ebb9518f52b2a4dad885a617b3071e2f62))
+* **auth:** role-based access control and admin user management ([#71](https://github.com/Surmani/ticketflow/issues/71)) ([ccae27f](https://github.com/Surmani/ticketflow/commit/ccae27f69330d98c886cfbc5d734a3e4f9a7adcc))
+* **auth:** security audit log ([#73](https://github.com/Surmani/ticketflow/issues/73)) ([20bbfcd](https://github.com/Surmani/ticketflow/commit/20bbfcdccf713fa6b3fc22eb487713598a49f3b5))
+* **auth:** security headers, strict CORS, safe errors and log masking ([#72](https://github.com/Surmani/ticketflow/issues/72)) ([fea749c](https://github.com/Surmani/ticketflow/commit/fea749c5f43270f6ef0d756fc1ff5bc685fe83da))
+* **auth:** user registration with Argon2id password hashing ([#65](https://github.com/Surmani/ticketflow/issues/65)) ([69ee735](https://github.com/Surmani/ticketflow/commit/69ee7359011f2186ad02f4d0338d81863ea47dd8))
+
+
+### Tests
+
+* **auth:** bearer token attack tests and an 80% coverage gate ([#74](https://github.com/Surmani/ticketflow/issues/74)) ([59099a4](https://github.com/Surmani/ticketflow/commit/59099a40cdcd9edb1b8d2030bb97d1d0310907b5))
+
+
+### Documentation
+
+* describe how release-please bumps versions for every commit type ([#64](https://github.com/Surmani/ticketflow/issues/64)) ([83d5b28](https://github.com/Surmani/ticketflow/commit/83d5b28bbd0b78cea718f253d0ec4f59c8329e15)), refs [#10](https://github.com/Surmani/ticketflow/issues/10)
+
+
+### Build
+
+* **deps:** bump the maven-minor-and-patch group across 1 directory with 2 updates ([#61](https://github.com/Surmani/ticketflow/issues/61)) ([968e49c](https://github.com/Surmani/ticketflow/commit/968e49c28a2ed79fea984da04057c72d02f8b6a8))
+
+
+### Continuous Integration
+
+* bump the auth-service parent version in releases ([#77](https://github.com/Surmani/ticketflow/issues/77)) ([82bfe1f](https://github.com/Surmani/ticketflow/commit/82bfe1fb8cbb918ef9919eae79bcb1d0d20ae133))
+* **deps:** Bump the github-actions group across 1 directory with 3 updates ([#57](https://github.com/Surmani/ticketflow/issues/57)) ([cdfb721](https://github.com/Surmani/ticketflow/commit/cdfb721ceda5c980adbeea022be9a8fdc624b928))
+
+
+### Chores
+
+* remove release-as now that v0.1.0 is released ([#60](https://github.com/Surmani/ticketflow/issues/60)) ([342e087](https://github.com/Surmani/ticketflow/commit/342e087baf886e9a5625d4beaabc365e48484b6c)), refs [#10](https://github.com/Surmani/ticketflow/issues/10)
+
 ## 0.1.0 (2026-12-25)
 
 
