@@ -1,35 +1,54 @@
 #!/usr/bin/env python3
 """Fails if a Maven module's version would be left behind by release-please.
 
-release-please changes only the files listed in release-please-config.json. Every module pom inherits the version of
-the parent pom, so each one must be listed; otherwise the release PR bumps the parent alone and the build breaks
-("Non-resolvable parent POM"). Run from the repository root: python3 scripts/check-release-config.py
+release-please changes only the files listed in release-please-config.json. The root pom holds the version and every
+module pom repeats it as its parent version, so all of them must be listed; otherwise the release PR bumps some poms
+and the build breaks ("Non-resolvable parent POM"). Nested aggregator poms are followed recursively.
+Run from the repository root: python3 scripts/check-release-config.py
 """
 
 import json
+import posixpath
 import sys
 import xml.etree.ElementTree as ET
 
 NS = {"m": "http://maven.apache.org/POM/4.0.0"}
 
 
-def text(pom, path):
-    node = ET.parse(pom).getroot().find(path, NS)
-    return None if node is None else node.text.strip()
+def load_json(path):
+    with open(path, encoding="utf-8") as file:
+        return json.load(file)
+
+
+def text(root, path):
+    node = root.find(path, NS)
+    return None if node is None else (node.text or "").strip()
+
+
+def module_poms(pom):
+    """Every module pom under {@code pom}, depth first, as paths relative to the repository root."""
+    found = []
+    base = posixpath.dirname(pom)
+    for module in ET.parse(pom).getroot().findall("m:modules/m:module", NS):
+        child = posixpath.normpath(posixpath.join(base, (module.text or "").strip(), "pom.xml"))
+        found.append(child)
+        found.extend(module_poms(child))
+    return found
 
 
 def main():
-    version = json.load(open(".release-please-manifest.json"))["."]
-    root_version = text("pom.xml", "m:version")
-    listed = {f["path"] for f in json.load(open("release-please-config.json"))["packages"]["."]["extra-files"]}
-    modules = [m.text.strip() for m in ET.parse("pom.xml").getroot().findall("m:modules/m:module", NS)]
+    version = load_json(".release-please-manifest.json")["."]
+    listed = {f["path"] for f in load_json("release-please-config.json")["packages"]["."]["extra-files"]}
+    root_version = text(ET.parse("pom.xml").getroot(), "m:version")
 
     errors = []
+    if "pom.xml" not in listed:
+        errors.append("pom.xml is not in release-please-config.json extra-files (project version xpath)")
     if root_version != version:
         errors.append(f"pom.xml has version {root_version}, the release manifest says {version}")
-    for module in modules:
-        pom = f"{module}/pom.xml"
-        parent_version = text(pom, "m:parent/m:version")
+    modules = module_poms("pom.xml")
+    for pom in modules:
+        parent_version = text(ET.parse(pom).getroot(), "m:parent/m:version")
         if pom not in listed:
             errors.append(f"{pom} is not in release-please-config.json extra-files (parent version xpath)")
         if parent_version != root_version:
