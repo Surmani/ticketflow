@@ -24,9 +24,7 @@ public final class LogMasker {
     private static final Pattern SECRET_FIELD = Pattern.compile(
             "(?i)(\"?\\b(?:password|newPassword|passwd|pwd|secret|clientSecret|apiKey|api[_-]key|token|accessToken"
                     + "|refreshToken|authorization|cardNumber|card[_-]number|pan|cvv|cvc)\\b\"?\\s*[:=]\\s*)"
-                    // Possessive quantifiers and no alternation inside the repetition: linear time and no deep
-                    // recursion, so a very
-                    // long quoted value cannot overflow the stack.
+                    // Possessive, without alternation inside the repetition: a long value cannot overflow the stack.
                     + "(\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"|[^\\s,;&}\\]]++)");
 
     private static final Pattern CARD = Pattern.compile("(?<![\\d-])(?:\\d[ -]?){12,18}\\d(?![\\d-])");
