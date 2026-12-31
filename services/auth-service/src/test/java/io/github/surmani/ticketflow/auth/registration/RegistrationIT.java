@@ -74,7 +74,9 @@ class RegistrationIT {
                 .isEqualTo(firstHash);
         await().untilAsserted(() -> assertThat(mailpit.messagesTo("lucas@example.com"))
                 .extracting(Mailpit.Message::subject)
-                .containsExactly("Confirm your TicketFlow account", "TicketFlow: sign-up attempt with your e-mail"));
+                // Both e-mails are sent in the background, so they can arrive in either order.
+                .containsExactlyInAnyOrder(
+                        "Confirm your TicketFlow account", "TicketFlow: sign-up attempt with your e-mail"));
     }
 
     @Test

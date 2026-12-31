@@ -86,8 +86,8 @@ class HardeningIT {
 
     @Test
     void unexpectedErrorsNeverExposeInternals(CapturedOutput output) {
-        doThrow(new IllegalStateException(
-                        "boom at jdbc:postgresql://db:5432/auth?user=app&password=s3cr3t-db-pass for ana@example.com"))
+        doThrow(new IllegalStateException("boom at jdbc:postgresql://db/auth?password=s3cr3t-db-pass&ssl=true;"
+                        + " user ana@example.com"))
                 .when(registrationService)
                 .register(any(), any());
 

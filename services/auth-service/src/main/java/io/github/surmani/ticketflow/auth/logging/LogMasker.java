@@ -27,6 +27,13 @@ public final class LogMasker {
                     // Possessive, without alternation inside the repetition: a long value cannot overflow the stack.
                     + "(\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"|[^\\s,;&}\\]]++)");
 
+    /**
+     * Passwords can be passphrases with spaces: an unquoted password value is masked up to the next separator or the
+     * end of the line, not only up to the first space. This can mask a few extra words, which is the safe side.
+     */
+    private static final Pattern PASSWORD_FIELD = Pattern.compile(
+            "(?i)(\\b(?:password|newPassword|passwd|pwd|secret)\\s*[:=]\\s*\\[REDACTED\\])[^,;&}\\]\\r\\n\"]++");
+
     private static final Pattern CARD = Pattern.compile("(?<![\\d-])(?:\\d[ -]?){12,18}\\d(?![\\d-])");
 
     private static final Pattern EMAIL = Pattern.compile(
@@ -54,6 +61,7 @@ public final class LogMasker {
             String replacement = value.startsWith("\"") ? "\"" + REDACTED + "\"" : REDACTED;
             return Matcher.quoteReplacement(match.group(1) + replacement);
         });
+        masked = PASSWORD_FIELD.matcher(masked).replaceAll("$1");
         masked = maskCards(masked);
         return EMAIL.matcher(masked).replaceAll("$1***@$2");
     }

@@ -26,6 +26,16 @@ class LogMaskerTest {
     }
 
     @Test
+    void unquotedPassphrasesAreMaskedUpToTheNextSeparator() {
+        assertThat(LogMasker.mask("password=correct horse battery staple, user=app"))
+                .isEqualTo("password=[REDACTED], user=app");
+        assertThat(LogMasker.mask("secret: two words\nnext line")).isEqualTo("secret: [REDACTED]\nnext line");
+        assertThat(LogMasker.mask("token=abc then text"))
+                .as("tokens have no spaces")
+                .isEqualTo("token=[REDACTED] then text");
+    }
+
+    @Test
     void masksBearerTokensAndJwts() {
         String jwt = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJlLXNpZ25hdHVyZQ";
 
