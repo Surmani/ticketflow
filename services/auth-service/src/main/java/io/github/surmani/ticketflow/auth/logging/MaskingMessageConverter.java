@@ -1,0 +1,13 @@
+package io.github.surmani.ticketflow.auth.logging;
+
+import ch.qos.logback.classic.pattern.MessageConverter;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+
+/** Logback {@code %m}: the log message, masked by {@link LogMasker}. Registered in logback-spring.xml. */
+public class MaskingMessageConverter extends MessageConverter {
+
+    @Override
+    public String convert(ILoggingEvent event) {
+        return LogMasker.mask(super.convert(event));
+    }
+}
