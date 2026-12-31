@@ -112,6 +112,44 @@ passwords ([source](src/main/resources/security/README.md)). No composition rule
 - **Key rotation (planned):** consumers may cache the JWKS for 15 minutes and tokens live 15 minutes, so a new key
   must be published next to the previous public key for at least 30 minutes before the old one is removed.
 
+## Roles and admin API (RBAC)
+Roles: `CUSTOMER` (default for new accounts), `ORGANIZER` (creates events) and `ADMIN`. They travel in the access
+token's `roles` claim and are enforced with `@PreAuthorize`, on the admin **controller and service** (so no other code
+path reaches those operations without the role). No token → `401`; a token without the role → `403`.
+
+All under `/api/v1/admin/users`, `ADMIN` only:
+
+| Method and path | What it does |
+|---|---|
+| `GET /?status=ACTIVE&page=0&size=20` | Lists users, newest first (`size` 1–100). Never includes password hashes. |
+| `GET /{id}` | One user. |
+| `PUT /{id}/status` `{ "status": "LOCKED" }` | `ACTIVE`, `LOCKED` or `DISABLED`. Locking or disabling ends the user's sessions. |
+| `PUT /{id}/roles/{role}` | Grants a role. It shows up in the user's next token. |
+| `DELETE /{id}/roles/{role}` | Removes a role and ends the user's sessions. |
+
+Guard rails (`409 Action not allowed`):
+- **There is always at least one active admin.** Locking, disabling or demoting an admin is refused if no other active
+  admin would be left. These changes are serialized by a PostgreSQL advisory lock, so two admins demoting each other
+  at the same time cannot both succeed.
+- An admin cannot change their own status or remove their own `ADMIN` role.
+- A user keeps at least one role, and no account goes back to pending verification.
+- Setting a pending account to `ACTIVE` verifies it by hand (for example for a support case).
+
+The calling admin must still be an **active admin in the database**, not only in their token: an admin who was locked
+or demoted gets `403` at once, even though their access token has not expired yet.
+Every admin action is logged with the admin's id, the target user's id and the change (no e-mails).
+
+Rights taken away apply at the next login: refresh tokens are revoked at once, while access tokens already issued
+expire within 15 minutes (see the revocation window).
+
+### First admin account
+Set `ADMIN_SEED_EMAIL` and `ADMIN_SEED_PASSWORD` (environment or secret manager, **never committed**) and start the
+service: it creates an active admin account. Then **remove `ADMIN_SEED_PASSWORD`** from the environment.
+- It only creates. If the e-mail is already registered, nothing changes: an existing account is never promoted to
+  admin, since anyone could have registered that e-mail first.
+- The password must follow the normal password policy, or the service refuses to start (the password is never logged).
+- Several instances starting together create it once (unique e-mail).
+
 ## Password reset
 - Token: 256 bits from `SecureRandom`, sent in the URL fragment (`/reset-password#token=...`), so it never reaches
   server logs or `Referer` headers. Only its **SHA-256 hash** is stored (`password_reset_tokens`).

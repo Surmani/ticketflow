@@ -1,5 +1,7 @@
 package io.github.surmani.ticketflow.auth.web;
 
+import io.github.surmani.ticketflow.auth.admin.AdminActionNotAllowedException;
+import io.github.surmani.ticketflow.auth.admin.UserNotFoundException;
 import io.github.surmani.ticketflow.auth.login.LoginFailedException;
 import io.github.surmani.ticketflow.auth.passwordreset.InvalidPasswordResetTokenException;
 import io.github.surmani.ticketflow.auth.ratelimit.RateLimitExceededException;
@@ -99,6 +101,21 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST, "The verification link is invalid or has expired. Request a new one.");
         problem.setTitle("Invalid verification link");
+        return problem;
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    ProblemDetail handleUserNotFound() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No user with this id.");
+        problem.setTitle("User not found");
+        return problem;
+    }
+
+    /** The messages are fixed texts written in the code, never user input. */
+    @ExceptionHandler(AdminActionNotAllowedException.class)
+    ProblemDetail handleAdminActionNotAllowed(AdminActionNotAllowedException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problem.setTitle("Action not allowed");
         return problem;
     }
 
