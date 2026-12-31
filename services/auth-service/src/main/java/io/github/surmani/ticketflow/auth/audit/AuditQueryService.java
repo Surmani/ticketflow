@@ -15,16 +15,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuditQueryService {
 
     private final AuditEventRepository events;
+    private final EmailHasher emailHasher;
 
-    AuditQueryService(AuditEventRepository events) {
+    AuditQueryService(AuditEventRepository events, EmailHasher emailHasher) {
         this.events = events;
+        this.emailHasher = emailHasher;
     }
 
     /**
      * Events matching every given filter (null filters are ignored), newest first.
      *
      * @param userId events where the user is the actor or the target
-     * @param email events for this e-mail (matched by hash)
+     * @param email events for this e-mail (matched by its HMAC)
      */
     @Transactional(readOnly = true)
     public Page<AuditEventResponse> search(
@@ -35,7 +37,7 @@ public class AuditQueryService {
                     cb.or(cb.equal(root.get("actorUserId"), userId), cb.equal(root.get("targetUserId"), userId)));
         }
         if (email != null && !email.isBlank()) {
-            String hash = AuditLog.hashEmail(email);
+            String hash = emailHasher.hash(email);
             spec = spec.and((root, query, cb) -> cb.equal(root.get("emailHash"), hash));
         }
         if (type != null) {

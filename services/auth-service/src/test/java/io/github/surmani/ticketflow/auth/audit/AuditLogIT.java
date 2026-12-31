@@ -52,6 +52,9 @@ class AuditLogIT {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private EmailHasher emailHasher;
+
     private final JsonMapper json = JsonMapper.builder().build();
 
     private User admin;
@@ -65,7 +68,17 @@ class AuditLogIT {
         admin = save("audit-admin-" + UUID.randomUUID() + "@example.com", hash, Role.ADMIN);
         customer = save("audit-customer-" + UUID.randomUUID() + "@example.com", hash);
         adminToken = login(admin.getEmail()).get("accessToken").asString();
-        events.deleteAll();
+        deleteAllEvents();
+    }
+
+    /** Test cleanup only: the database refuses to delete recent events, so the guard is lifted for a moment. */
+    private void deleteAllEvents() {
+        jdbc.execute("ALTER TABLE audit_events DISABLE TRIGGER audit_events_no_recent_delete");
+        try {
+            jdbc.update("DELETE FROM audit_events");
+        } finally {
+            jdbc.execute("ALTER TABLE audit_events ENABLE TRIGGER audit_events_no_recent_delete");
+        }
     }
 
     @Test
@@ -85,7 +98,7 @@ class AuditLogIT {
                 .as("never reveals whether the account exists")
                 .isNull();
         assertThat(failure.getEmailHash())
-                .isEqualTo(AuditLog.hashEmail(customer.getEmail().toUpperCase()));
+                .isEqualTo(emailHasher.hash(customer.getEmail().toUpperCase()));
         assertThat(failure.getDetails()).isEqualTo("reason=BAD_CREDENTIALS");
         assertNoSensitiveData(customer.getEmail());
     }
@@ -101,7 +114,7 @@ class AuditLogIT {
                         .filter(e -> e.getType() == AuditEventType.LOGIN_LOCKOUT_STARTED)
                         .toList())
                 .singleElement()
-                .satisfies(e -> assertThat(e.getEmailHash()).isEqualTo(AuditLog.hashEmail(email)));
+                .satisfies(e -> assertThat(e.getEmailHash()).isEqualTo(emailHasher.hash(email)));
     }
 
     @Test
@@ -170,7 +183,7 @@ class AuditLogIT {
                 .hasStatus(202);
 
         AuditEvent request = only(AuditEventType.PASSWORD_RESET_REQUESTED);
-        assertThat(request.getEmailHash()).isEqualTo(AuditLog.hashEmail(unknown));
+        assertThat(request.getEmailHash()).isEqualTo(emailHasher.hash(unknown));
         assertThat(request.getTargetUserId()).isNull();
         assertNoSensitiveData(unknown);
     }
@@ -184,14 +197,29 @@ class AuditLogIT {
     }
 
     @Test
+    void recentEventsCannotBeDeletedOrTruncated() {
+        login(customer.getEmail());
+
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM audit_events")).hasMessageContaining("cannot be deleted");
+        assertThatThrownBy(() -> jdbc.execute("TRUNCATE audit_events")).hasMessageContaining("cannot be truncated");
+        assertThat(events.count()).isEqualTo(1);
+    }
+
+    @Test
     void retentionDeletesOnlyOldEvents() {
         login(customer.getEmail());
         jdbc.update(
                 "INSERT INTO audit_events (id, occurred_at, event_type) VALUES (?, ?, 'LOGIN_SUCCEEDED')",
                 UUID.randomUUID(),
                 Timestamp.from(Instant.now().minus(Duration.ofDays(400))));
+        for (int i = 0; i < AuditRetention.BATCH_SIZE; i++) {
+            jdbc.update(
+                    "INSERT INTO audit_events (id, occurred_at, event_type) VALUES (?, ?, 'LOGIN_FAILED')",
+                    UUID.randomUUID(),
+                    Timestamp.from(Instant.now().minus(Duration.ofDays(366))));
+        }
 
-        assertThat(retention.deleteExpiredEvents()).isEqualTo(1);
+        assertThat(retention.deleteExpiredEvents()).as("more than one batch").isEqualTo(AuditRetention.BATCH_SIZE + 1);
         assertThat(events.findAll())
                 .singleElement()
                 .extracting(AuditEvent::getType)

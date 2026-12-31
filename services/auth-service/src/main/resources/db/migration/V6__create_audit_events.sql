@@ -1,5 +1,5 @@
 -- Security audit log: who did what, to whom, when and from which IP. Never passwords, tokens or e-mails: a failed login
--- for an e-mail is recorded with the SHA-256 hash of the normalized e-mail only.
+-- for an e-mail is recorded with an HMAC (keyed hash) of the normalized e-mail only.
 -- No foreign keys: the history must survive the deletion of a user.
 CREATE TABLE audit_events (
     id             UUID         PRIMARY KEY,

@@ -126,14 +126,21 @@ Security events are stored in the `audit_events` table: who acted, on whom, when
 | `ACCOUNT_STATUS_CHANGED`, `ROLE_GRANTED`, `ROLE_REVOKED`, `ADMIN_SEEDED` | Admin actions (only real changes) |
 
 - **No sensitive data:** never passwords, tokens or e-mails. Events for an e-mail that may not have an account (failed
-  login, lockout, reset request) keep only the SHA-256 of the normalized e-mail, so the log does not reveal which
-  accounts exist, but an admin can still search by e-mail.
-- **Consistent:** an event is written in the same transaction as the change it describes, so a refused or rolled-back
-  admin action leaves no event.
-- **Append-only:** a database trigger refuses any `UPDATE`. Events older than `AUTH_AUDIT_RETENTION` (default `365d`)
-  are deleted by the nightly cleanup, because client IPs are personal data.
+  login, lockout, reset request) keep only an HMAC-SHA-256 of the normalized e-mail, keyed with
+  `AUTH_AUDIT_EMAIL_HASH_KEY` (32+ bytes, from a secret manager, never committed; required in production). A plain hash
+  would not be enough: e-mails are easy to guess, so anyone with a database dump could test a list of candidates.
+  Without the key they cannot. An admin can still search by e-mail. Locally, without the key, a temporary one is
+  generated at startup.
+- **Consistent:** events about a user are written in the same transaction as the change, so a refused or rolled-back
+  admin action leaves no event, and a change never happens without its event. Attempts for an e-mail are written in
+  their own transaction and never fail the request: an audit outage cannot turn a failed login into a 500.
+- **Tamper-resistant:** database triggers refuse any `UPDATE`, `TRUNCATE`, and `DELETE` of events younger than 30
+  days. The retention job deletes events older than `AUTH_AUDIT_RETENTION` (default `365d`, at least `30d`) in small
+  batches, on its own schedule `AUTH_AUDIT_CLEANUP_CRON`, because client IPs are personal data. In production, run the
+  service with a database role that does not own the schema (migrations under a separate role), so it cannot disable
+  the triggers either.
 - **Admins only:** `GET /api/v1/admin/audit-events?userId=&email=&type=&from=&to=&page=&size=` (newest first, size
-  1–200). `userId` matches the actor or the target; `email` is hashed before the search.
+  1–200). `userId` matches the actor or the target; `email` is hashed with the same key before the search.
 
 ## HTTP hardening
 - **Security headers** on every response: `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; ...`
