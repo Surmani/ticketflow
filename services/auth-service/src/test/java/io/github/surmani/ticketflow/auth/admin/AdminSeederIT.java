@@ -3,6 +3,7 @@ package io.github.surmani.ticketflow.auth.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.surmani.ticketflow.auth.audit.AuditLog;
 import io.github.surmani.ticketflow.auth.security.PasswordPolicy;
 import io.github.surmani.ticketflow.auth.support.AuthServiceIntegrationTest;
 import io.github.surmani.ticketflow.auth.user.Role;
@@ -40,6 +41,9 @@ class AdminSeederIT {
     @Autowired
     private AdminSeeder seeder;
 
+    @Autowired
+    private AuditLog audit;
+
     @Test
     void createsAnActiveAdminAtStartupAndNeverChangesItAgain(CapturedOutput output) {
         User admin = users.findByEmail("root@example.com").orElseThrow();
@@ -70,7 +74,8 @@ class AdminSeederIT {
                 users,
                 passwordEncoder,
                 passwordPolicy,
-                transaction);
+                transaction,
+                audit);
 
         assertThatThrownBy(weak::seedAdmin)
                 .hasMessageContaining("ADMIN_SEED_PASSWORD")
@@ -79,8 +84,8 @@ class AdminSeederIT {
 
     @Test
     void doesNothingWhenNotConfigured() {
-        AdminSeeder unset =
-                new AdminSeeder(new AdminSeedProperties("", ""), users, passwordEncoder, passwordPolicy, transaction);
+        AdminSeeder unset = new AdminSeeder(
+                new AdminSeedProperties("", ""), users, passwordEncoder, passwordPolicy, transaction, audit);
 
         assertThat(unset.seedAdmin()).isFalse();
     }

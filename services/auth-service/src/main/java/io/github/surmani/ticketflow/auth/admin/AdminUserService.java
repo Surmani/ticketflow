@@ -1,5 +1,7 @@
 package io.github.surmani.ticketflow.auth.admin;
 
+import io.github.surmani.ticketflow.auth.audit.AuditEventType;
+import io.github.surmani.ticketflow.auth.audit.AuditLog;
 import io.github.surmani.ticketflow.auth.session.RefreshTokenService;
 import io.github.surmani.ticketflow.auth.user.Role;
 import io.github.surmani.ticketflow.auth.user.User;
@@ -35,10 +37,12 @@ public class AdminUserService {
 
     private final UserRepository users;
     private final RefreshTokenService refreshTokens;
+    private final AuditLog audit;
 
-    AdminUserService(UserRepository users, RefreshTokenService refreshTokens) {
+    AdminUserService(UserRepository users, RefreshTokenService refreshTokens, AuditLog audit) {
         this.users = users;
         this.refreshTokens = refreshTokens;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -71,9 +75,13 @@ public class AdminUserService {
         if (status != UserStatus.ACTIVE && isActiveAdmin(user)) {
             requireAnotherActiveAdmin(userId);
         }
+        UserStatus previous = user.getStatus();
         user.changeStatus(status);
         if (status != UserStatus.ACTIVE) {
             refreshTokens.endAllSessions(userId);
+        }
+        if (previous != status) {
+            audit.record(AuditEventType.ACCOUNT_STATUS_CHANGED, userId, "from=" + previous + ", to=" + status);
         }
         LOG.info("Admin action: adminId={}, action=change-status, userId={}, status={}", adminId, userId, status);
         return AdminUserResponse.of(user);
@@ -84,7 +92,10 @@ public class AdminUserService {
         users.lockAdminMembership();
         requireActiveAdmin(adminId);
         User user = users.findByIdForUpdate(userId).orElseThrow(UserNotFoundException::new);
-        user.grantRole(role);
+        if (!user.getRoles().contains(role)) {
+            user.grantRole(role);
+            audit.record(AuditEventType.ROLE_GRANTED, userId, "role=" + role);
+        }
         LOG.info("Admin action: adminId={}, action=grant-role, userId={}, role={}", adminId, userId, role);
         return AdminUserResponse.of(user);
     }
@@ -107,6 +118,7 @@ public class AdminUserService {
         if (user.getRoles().contains(role)) {
             user.revokeRole(role);
             refreshTokens.endAllSessions(userId);
+            audit.record(AuditEventType.ROLE_REVOKED, userId, "role=" + role);
         }
         LOG.info("Admin action: adminId={}, action=revoke-role, userId={}, role={}", adminId, userId, role);
         return AdminUserResponse.of(user);

@@ -30,6 +30,7 @@ class ApplicationYamlTest {
                         "auth.jwt.private-key-location",
                         "auth.jwt.ephemeral-key",
                         "auth.refresh-token.ttl",
+                        "auth.audit.retention",
                         "auth.cors.allowed-origins",
                         "auth.http.max-request-body",
                         "server.error.include-stacktrace",

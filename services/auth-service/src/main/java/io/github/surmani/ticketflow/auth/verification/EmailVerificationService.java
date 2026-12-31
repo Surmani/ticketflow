@@ -1,5 +1,7 @@
 package io.github.surmani.ticketflow.auth.verification;
 
+import io.github.surmani.ticketflow.auth.audit.AuditEventType;
+import io.github.surmani.ticketflow.auth.audit.AuditLog;
 import io.github.surmani.ticketflow.auth.mail.VerificationEmailRequested;
 import io.github.surmani.ticketflow.auth.security.OpaqueTokens;
 import io.github.surmani.ticketflow.auth.user.User;
@@ -26,18 +28,21 @@ public class EmailVerificationService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final Duration tokenValidity;
+    private final AuditLog audit;
 
     EmailVerificationService(
             EmailVerificationTokenRepository tokens,
             UserRepository users,
             ApplicationEventPublisher events,
             Clock clock,
-            @Value("${auth.verification.token-validity}") Duration tokenValidity) {
+            @Value("${auth.verification.token-validity}") Duration tokenValidity,
+            AuditLog audit) {
         this.tokens = tokens;
         this.users = users;
         this.events = events;
         this.clock = clock;
         this.tokenValidity = tokenValidity;
+        this.audit = audit;
     }
 
     /**
@@ -99,5 +104,6 @@ public class EmailVerificationService {
         }
         user.changeStatus(UserStatus.ACTIVE);
         LOG.info("E-mail verified: userId={}", user.getId());
+        audit.recordBySelf(AuditEventType.EMAIL_VERIFIED, user.getId(), null);
     }
 }

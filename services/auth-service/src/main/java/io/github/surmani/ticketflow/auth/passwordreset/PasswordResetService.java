@@ -1,5 +1,7 @@
 package io.github.surmani.ticketflow.auth.passwordreset;
 
+import io.github.surmani.ticketflow.auth.audit.AuditEventType;
+import io.github.surmani.ticketflow.auth.audit.AuditLog;
 import io.github.surmani.ticketflow.auth.mail.PasswordChangedNoticeRequested;
 import io.github.surmani.ticketflow.auth.mail.PasswordResetEmailRequested;
 import io.github.surmani.ticketflow.auth.security.OpaqueTokens;
@@ -40,6 +42,7 @@ public class PasswordResetService {
     private final TransactionTemplate transaction;
     private final Clock clock;
     private final Duration tokenValidity;
+    private final AuditLog audit;
 
     PasswordResetService(
             PasswordResetTokenRepository tokens,
@@ -50,7 +53,8 @@ public class PasswordResetService {
             ApplicationEventPublisher events,
             TransactionTemplate transaction,
             Clock clock,
-            @Value("${auth.password-reset.token-validity}") Duration tokenValidity) {
+            @Value("${auth.password-reset.token-validity}") Duration tokenValidity,
+            AuditLog audit) {
         this.tokens = tokens;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
@@ -60,10 +64,14 @@ public class PasswordResetService {
         this.transaction = transaction;
         this.clock = clock;
         this.tokenValidity = tokenValidity;
+        this.audit = audit;
     }
 
     /** Requests a reset link. Returns at once; the lookup and the e-mail happen in the background. */
     public void requestReset(String email) {
+        // Recorded for the e-mail (hash only) in the request thread, so the client IP is known and the response
+        // stays the same whether or not an account exists.
+        audit.recordForEmail(AuditEventType.PASSWORD_RESET_REQUESTED, email, null);
         events.publishEvent(new PasswordResetRequested(User.normalizeEmail(email)));
     }
 
@@ -119,6 +127,7 @@ public class PasswordResetService {
             refreshTokens.endAllSessions(user.getId());
             events.publishEvent(new PasswordChangedNoticeRequested(user.getEmail()));
             LOG.info("Password reset: userId={}", user.getId());
+            audit.recordBySelf(AuditEventType.PASSWORD_CHANGED, user.getId(), "via=RESET_LINK");
         });
     }
 
