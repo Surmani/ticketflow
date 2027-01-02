@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Surmani/ticketflow/compare/v0.2.0...v0.3.0) (2027-01-02)
+
+
+### Features
+
+* **event:** create event-service with JWT resource server ([#78](https://github.com/Surmani/ticketflow/issues/78)) ([2dc8a52](https://github.com/Surmani/ticketflow/commit/2dc8a52beb3e8c2a6d3aac81f4d585a72667cc35))
+
 ## [0.2.0](https://github.com/Surmani/ticketflow/compare/v0.1.0...v0.2.0) (2026-12-31)
 
 
