@@ -24,9 +24,17 @@ public final class ApiSecurityHeaders {
 
     /** Use as {@code http.headers(ApiSecurityHeaders.strict())}. */
     public static Customizer<HeadersConfigurer<HttpSecurity>> strict() {
+        return withContentSecurityPolicy(CONTENT_SECURITY_POLICY);
+    }
+
+    /**
+     * The same headers with another Content-Security-Policy, for the few pages a browser renders, such as API docs.
+     * Keep it as strict as the page allows.
+     */
+    public static Customizer<HeadersConfigurer<HttpSecurity>> withContentSecurityPolicy(String policy) {
         return headers -> headers.httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true)
                         .maxAgeInSeconds(Duration.ofDays(365).toSeconds()))
-                .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                .contentSecurityPolicy(csp -> csp.policyDirectives(policy))
                 .frameOptions(frame -> frame.deny())
                 .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
                 .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy", PERMISSIONS_POLICY))

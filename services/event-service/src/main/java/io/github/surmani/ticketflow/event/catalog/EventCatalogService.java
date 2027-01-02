@@ -1,29 +1,36 @@
 package io.github.surmani.ticketflow.event.catalog;
 
+import io.github.surmani.ticketflow.event.web.NotFoundException;
+import io.github.surmani.ticketflow.event.web.PageResponse;
+import io.github.surmani.ticketflow.event.web.SortParameter;
+import java.time.Clock;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads the catalog: published events for everyone, every event for admins. */
+/** The public catalog: published events only. */
 @Service
 public class EventCatalogService {
 
-    private static final Sort BY_START = Sort.by("startsAt", "id");
+    static final Set<String> SORTABLE = Set.of("startsAt", "name");
 
     private final EventRepository events;
+    private final Clock clock;
 
-    EventCatalogService(EventRepository events) {
+    EventCatalogService(EventRepository events, Clock clock) {
         this.events = events;
+        this.clock = clock;
     }
 
-    /** Published events, soonest first. */
+    /** Published events matching the filters, soonest first by default. Without {@code from}, only upcoming ones. */
     @Transactional(readOnly = true)
-    public PageResponse<EventResponse> publishedEvents(int page, int size) {
-        return PageResponse.of(events.findByStatus(EventStatus.PUBLISHED, PageRequest.of(page, size, BY_START))
-                .map(EventResponse::of));
+    public PageResponse<EventResponse> publishedEvents(EventSearch search, String sort, int page, int size) {
+        PageRequest request = PageRequest.of(page, size, SortParameter.parse(sort, SORTABLE, "startsAt"));
+        return PageResponse.of(
+                events.findAll(search.withFromIfMissing(clock.instant()).withStatus(EventStatus.PUBLISHED), request)
+                        .map(EventResponse::of));
     }
 
     /** A published event; drafts and cancelled events are reported as not found. */
@@ -31,15 +38,10 @@ public class EventCatalogService {
     public EventResponse publishedEvent(UUID id) {
         return events.findByIdAndStatus(id, EventStatus.PUBLISHED)
                 .map(EventResponse::of)
-                .orElseThrow(EventNotFoundException::new);
+                .orElseThrow(EventCatalogService::notFound);
     }
 
-    /** Every event, optionally only one status, soonest first. Admins only. */
-    @PreAuthorize("hasRole('ADMIN')")
-    @Transactional(readOnly = true)
-    public PageResponse<AdminEventResponse> allEvents(EventStatus status, int page, int size) {
-        PageRequest request = PageRequest.of(page, size, BY_START);
-        return PageResponse.of((status == null ? events.findAll(request) : events.findByStatus(status, request))
-                .map(AdminEventResponse::of));
+    static NotFoundException notFound() {
+        return new NotFoundException("Event not found");
     }
 }

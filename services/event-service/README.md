@@ -1,7 +1,7 @@
 # event-service
 
-The TicketFlow event catalog: what the public can browse and what admins manage. Venues and seat maps arrive in the
-next issues of milestone M3.
+The TicketFlow event catalog: events and venues, what the public can browse and what admins manage. Seat maps and
+caching arrive in the next issues of milestone M3.
 
 | | |
 |---|---|
@@ -11,14 +11,51 @@ next issues of milestone M3.
 | Health | `GET /actuator/health` |
 
 ## API
-| Method | Path | Access | Description |
-|---|---|---|---|
-| `GET` | `/api/v1/events?page=&size=` | Public | Published events, soonest first (size 1–100) |
-| `GET` | `/api/v1/events/{id}` | Public | A published event; drafts, cancelled and unknown ids all get `404` |
-| `GET` | `/api/v1/admin/events?status=&page=&size=` | `ADMIN` | Every event with its status |
+All routes are under `/api/v1` (the version is in the path, so a future `/api/v2` can live next to it).
 
-Every other route needs a valid access token, so a new endpoint is protected until it is explicitly opened. Errors are
-RFC 9457 problem responses without internals.
+**Public** (no token needed):
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/events` | Upcoming published events. Filters: `category`, `city` (ignores case), `from`, `to` (ISO-8601). `sort=startsAt\|name[,asc\|desc]` |
+| `GET` | `/events/{id}` | A published event; drafts, cancelled and unknown ids all get `404` |
+| `GET` | `/venues` | Venues. Filter: `city`. `sort=name\|city\|capacity[,asc\|desc]` |
+| `GET` | `/venues/{id}` | A venue |
+
+Lists are paged with `page` (from 0) and `size` (1–100, default 20). Without `from`, the event list starts now, so past
+events only appear when asked for. Only the listed sort properties are accepted, and `id` is always the last sort
+key, so pages stay stable.
+
+**Admins only** (`ADMIN` role):
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/admin/events` | Events in any status, same filters plus `status`; also sorts by `createdAt`, `updatedAt` |
+| `POST` | `/admin/events` | Create an event (as a draft) at an existing venue |
+| `GET` / `PUT` | `/admin/events/{id}` | Read with its `ETag` / update with `If-Match` |
+| `POST` | `/admin/events/{id}/publish` | Draft → published, only before it starts |
+| `POST` | `/admin/events/{id}/cancel` | Draft or published → cancelled (final) |
+| `DELETE` | `/admin/events/{id}` | Only drafts; a published event is cancelled instead, keeping its history |
+| `POST` | `/admin/venues` | Create a venue; names are unique per city, ignoring case |
+| `GET` / `PUT` | `/admin/venues/{id}` | Read with its `ETag` / update with `If-Match` |
+| `DELETE` | `/admin/venues/{id}` | Only while no event (in any status) takes place there |
+
+**Concurrent edits:** every admin response carries the version as an `ETag` (for example `"3"`). An update must send it
+back in `If-Match`: without it the answer is `428`, and if someone changed the resource in the meantime it is `412`,
+so nobody silently overwrites someone else's change.
+
+**Errors** are RFC 9457 problem responses with fixed texts, never internals: `400` invalid input (including control
+characters in text, which could forge log lines), `404`, `409` a rule refused the change (for example publishing a
+cancelled event), `412`/`428` as above, `422` unknown venue.
+
+Every other route needs a valid access token, so a new endpoint is protected until it is explicitly opened.
+
+### OpenAPI / Swagger
+With `EVENT_API_DOCS_ENABLED=true` the OpenAPI description is served at `/v3/api-docs` and Swagger UI at
+http://localhost:8082/swagger-ui.html. Use **Authorize** with an access token from the auth-service to try the admin
+routes. Docs are off by default, so a deployment does not publish its API map unless asked to. The docs pages get
+their own Content-Security-Policy, which allows only Swagger UI's own scripts and styles; the API keeps its strict
+one.
 
 ## How tokens are checked
 The event-service never issues tokens and never sees a private key. It checks the auth-service's access tokens with
