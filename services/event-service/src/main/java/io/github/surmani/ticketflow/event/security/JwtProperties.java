@@ -11,9 +11,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param issuer the expected {@code iss} claim (the auth-service's {@code AUTH_JWT_ISSUER})
  * @param audience the expected {@code aud} claim
  * @param jwksTimeout connect and read timeout when fetching the keys, so a slow auth-service cannot hold requests
+ * @param jwksMinRefreshInterval minimum time between two fetches of the keys, so tokens with made-up key ids cannot
+ *     make this service flood the auth-service
  */
 @ConfigurationProperties("event.jwt")
-public record JwtProperties(URI jwkSetUri, String issuer, String audience, Duration jwksTimeout) {
+public record JwtProperties(
+        URI jwkSetUri, String issuer, String audience, Duration jwksTimeout, Duration jwksMinRefreshInterval) {
 
     public JwtProperties {
         if (jwkSetUri == null || !("https".equals(jwkSetUri.getScheme()) || "http".equals(jwkSetUri.getScheme()))) {
@@ -24,6 +27,9 @@ public record JwtProperties(URI jwkSetUri, String issuer, String audience, Durat
         }
         if (jwksTimeout == null || jwksTimeout.isNegative() || jwksTimeout.isZero()) {
             jwksTimeout = Duration.ofSeconds(3);
+        }
+        if (jwksMinRefreshInterval == null || jwksMinRefreshInterval.isNegative() || jwksMinRefreshInterval.isZero()) {
+            jwksMinRefreshInterval = Duration.ofSeconds(30);
         }
     }
 }

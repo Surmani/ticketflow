@@ -1,6 +1,7 @@
 package io.github.surmani.ticketflow.event.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -18,6 +19,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -99,9 +101,36 @@ class AccessTokenValidationIT {
         String signedWithOldKey = authServer.token("ADMIN");
 
         authServer.rotateKey();
+        String signedWithNewKey = authServer.token("ADMIN");
 
-        assertThat(call(authServer.token("ADMIN"))).as("new key, fetched again").hasStatus(200);
+        // Picked up without a restart, at most one refresh interval (2 s in tests, 30 s by default) later.
+        await().atMost(Duration.ofSeconds(10))
+                .pollInterval(Duration.ofMillis(500))
+                .untilAsserted(() -> assertThat(call(signedWithNewKey)).hasStatus(200));
         assertRefused(signedWithOldKey);
+    }
+
+    @Test
+    void tokensWithRandomKeyIdsCannotFloodTheAuthService() {
+        // Warm up: the current key is known, so valid tokens need no more JWKS requests.
+        assertThat(call(authServer.token("ADMIN"))).hasStatus(200);
+        int before = authServer.jwksRequests();
+
+        RSAKey attackerKey = TestAuthServer.newKey();
+        for (int i = 0; i < 30; i++) {
+            RSAKey withMadeUpId = new RSAKey.Builder(attackerKey)
+                    .keyID(UUID.randomUUID().toString())
+                    .build();
+            assertRefused(TestAuthServer.sign(withMadeUpId, adminClaims()));
+        }
+
+        // The rate limiter allows at most 2 fetches per refresh interval (2 s in tests, 30 s by default).
+        assertThat(authServer.jwksRequests() - before)
+                .as("JWKS requests for 30 unknown key ids")
+                .isLessThanOrEqualTo(2);
+        assertThat(call(authServer.token("ADMIN")))
+                .as("known key still accepted")
+                .hasStatus(200);
     }
 
     private void assertRefused(String token) {

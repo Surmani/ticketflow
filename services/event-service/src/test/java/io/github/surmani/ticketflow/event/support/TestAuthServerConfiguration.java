@@ -18,6 +18,8 @@ public class TestAuthServerConfiguration {
         return registry -> {
             registry.add("event.jwt.jwk-set-uri", authServer::jwkSetUri);
             registry.add("event.jwt.issuer", () -> TestAuthServer.ISSUER);
+            // Short, so the key rotation test does not wait 30 s; still long enough for the flooding test.
+            registry.add("event.jwt.jwks-min-refresh-interval", () -> "2s");
         };
     }
 }

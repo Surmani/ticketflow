@@ -29,9 +29,16 @@ the public keys published at `EVENT_JWT_JWK_SET_URI` (default `http://localhost:
   key (algorithm confusion), other keys and altered tokens get `401` with `invalid_token`.
 - **Roles** come from the `roles` claim: `/api/v1/admin/**` needs `ADMIN`, checked by URL and again with
   `@PreAuthorize` on the controller and service (defense in depth).
-- **Key rotation needs no restart:** keys are cached and fetched again when a token names an unknown key id.
+- **Key rotation needs no restart:** keys are cached for 5 minutes and fetched again when a token names an unknown key
+  id.
+- **No flooding through this service:** fetches are at least `jwks-min-refresh-interval` (30 s) apart, with at most 2
+  per interval. Tokens with made-up key ids are answered with `401` from the cache, without calling the auth-service.
+  A consequence for rotations: a brand-new key is picked up at most 30 s after the previous fetch. The auth-service
+  should publish a new key in its JWKS before it starts signing with it, so no valid token is ever refused.
+- **Bounded JWKS calls:** 3 s timeouts and a 64 KB response limit.
 - **The auth-service being down is not a reason to fail:** the service starts without it (keys are fetched on first
-  use), the public catalog keeps working, and tokens signed with an already cached key are still accepted. When a token
+  use), the public catalog keeps working, and tokens signed with a cached key are still accepted while the cache is
+  valid. When a token
   cannot be checked because the keys are unreachable, the answer is `503` with `Retry-After: 5`, within the
   `jwks-timeout` (3 s), not `401`: the token may be valid, and the client must not drop its session.
 - A token sent to a **public** endpoint is still checked: a bad token is an error, not an anonymous request.
