@@ -37,6 +37,16 @@ event:
     # Larger request bodies are refused with 413 before they are parsed.
     max-request-body: 16KB
 
+# API docs: /v3/api-docs and Swagger UI at /swagger-ui.html. Off unless EVENT_API_DOCS_ENABLED=true (local development),
+# so a deployment does not publish its API map by default.
+springdoc:
+  api-docs:
+    enabled: ${EVENT_API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${EVENT_API_DOCS_ENABLED:false}
+  default-produces-media-type: application/json
+  writer-with-order-by-keys: true
+
 server:
   port: ${EVENT_SERVICE_PORT:8082}
   # Every request is a small JSON document or has no body; big headers are refused by Tomcat.

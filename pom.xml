@@ -46,6 +46,7 @@
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
         <checkstyle.version>14.5.0</checkstyle.version>
         <jacoco.version>0.8.16</jacoco.version>
+        <springdoc.version>3.3.1</springdoc.version>
         <!-- Minimum coverage (unit + integration tests together); the build fails below it -->
         <jacoco.minimum.line>0.80</jacoco.minimum.line>
         <jacoco.minimum.branch>0.80</jacoco.minimum.branch>
