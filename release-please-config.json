@@ -34,6 +34,11 @@
           "type": "xml",
           "path": "services/auth-service/pom.xml",
           "xpath": "/*[local-name()='project']/*[local-name()='parent']/*[local-name()='version']"
+        },
+        {
+          "type": "xml",
+          "path": "services/event-service/pom.xml",
+          "xpath": "/*[local-name()='project']/*[local-name()='parent']/*[local-name()='version']"
         }
       ]
     }

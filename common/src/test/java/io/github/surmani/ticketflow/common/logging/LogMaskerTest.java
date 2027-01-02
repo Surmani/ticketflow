@@ -1,4 +1,4 @@
-package io.github.surmani.ticketflow.auth.logging;
+package io.github.surmani.ticketflow.common.logging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

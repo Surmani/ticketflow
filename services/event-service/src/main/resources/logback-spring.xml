@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Console logging with passwords, tokens, card numbers and e-mails masked (shared with every service, see common). -->
+<configuration>
+    <include resource="io/github/surmani/ticketflow/common/logging/masked-console.xml"/>
+</configuration>

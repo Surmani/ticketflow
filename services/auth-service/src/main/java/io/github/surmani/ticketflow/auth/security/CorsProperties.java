@@ -1,5 +1,6 @@
 package io.github.surmani.ticketflow.auth.security;
 
+import io.github.surmani.ticketflow.common.security.ApiCors;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -12,17 +13,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record CorsProperties(List<String> allowedOrigins) {
 
     public CorsProperties {
-        allowedOrigins = allowedOrigins == null
-                ? List.of()
-                : allowedOrigins.stream()
-                        .map(String::strip)
-                        .filter(origin -> !origin.isEmpty())
-                        .toList();
-        for (String origin : allowedOrigins) {
-            if (origin.contains("*") || origin.equalsIgnoreCase("null") || !origin.matches("https?://[^/\\s]+")) {
-                throw new IllegalArgumentException(
-                        "auth.cors.allowed-origins must list exact origins (scheme://host[:port]), not: " + origin);
-            }
-        }
+        allowedOrigins = ApiCors.exactOrigins(allowedOrigins, "auth.cors.allowed-origins");
     }
 }

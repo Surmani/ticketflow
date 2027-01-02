@@ -105,8 +105,9 @@ More details in [infra/README.md](infra/README.md).
 
 ```
 ticketflow/
-├── common/          Shared code used by the services
-├── services/        Spring Boot microservices
+├── common/          Shared code used by the services: security headers, CORS, token roles, error responses,
+│                    request size limit and log masking
+├── services/        Spring Boot microservices (auth-service, event-service)
 ├── frontend/        Angular app and React admin panel
 ├── infra/           Docker Compose resources, Kubernetes and Terraform
 ├── config/          Checkstyle rules

@@ -1,4 +1,4 @@
-package io.github.surmani.ticketflow.auth.web;
+package io.github.surmani.ticketflow.common.web;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
@@ -12,31 +12,30 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.stereotype.Component;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Rejects request bodies larger than {@code auth.http.max-request-body} with {@code 413}, before anything parses them.
- * Every request of this API is a small JSON document, so a large body can only waste memory and CPU. Bodies without a
- * declared length (chunked) are counted while they are read, as bytes or as text. Form parameters are not used by this
- * API; Tomcat's own form size limit applies to them.
+ * Rejects request bodies larger than the configured limit with {@code 413}, before anything parses them. Every request
+ * of these APIs is a small JSON document, so a large body can only waste memory and CPU. Bodies without a declared
+ * length (chunked) are counted while they are read, as bytes or as text. Form parameters are not used by the APIs;
+ * Tomcat's own form size limit applies to them.
+ *
+ * <p>Each service registers it as a bean with its own limit. It runs first, before Spring Security.
  */
-@Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
-class RequestSizeLimitFilter extends OncePerRequestFilter {
+public class RequestSizeLimitFilter extends OncePerRequestFilter {
 
     private static final String TOO_LARGE = "{\"type\":\"about:blank\",\"title\":\"Payload too large\","
             + "\"status\":413,\"detail\":\"The request body is too large.\"}";
 
     private final long maxBytes;
 
-    RequestSizeLimitFilter(@Value("${auth.http.max-request-body}") DataSize maxRequestBody) {
+    public RequestSizeLimitFilter(DataSize maxRequestBody) {
         this.maxBytes = maxRequestBody.toBytes();
     }
 
@@ -65,7 +64,7 @@ class RequestSizeLimitFilter extends OncePerRequestFilter {
     }
 
     /** Thrown while reading a body that turns out to be larger than the limit. */
-    static final class BodyTooLargeException extends IOException {
+    public static final class BodyTooLargeException extends IOException {
 
         private static final long serialVersionUID = 1L;
 
