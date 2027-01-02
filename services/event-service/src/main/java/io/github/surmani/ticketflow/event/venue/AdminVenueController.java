@@ -68,9 +68,9 @@ class AdminVenueController {
     @Operation(
             operationId = "deleteVenue",
             summary = "Delete a venue",
-            description = "Refused with 409 while events take place there.")
-    void delete(@PathVariable UUID id) {
-        venues.delete(id);
+            description = "Refused with 409 while events take place there. Needs If-Match like an update.")
+    void delete(@PathVariable UUID id, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        venues.delete(id, Versions.fromIfMatch(ifMatch));
     }
 
     private static ResponseEntity<AdminVenueResponse> withEtag(AdminVenueResponse venue) {

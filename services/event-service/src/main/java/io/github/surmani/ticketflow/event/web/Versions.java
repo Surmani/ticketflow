@@ -9,10 +9,15 @@ import org.springframework.web.ErrorResponseException;
  * {@code "3"}; an update must send it back in {@code If-Match}.
  *
  * <ul>
- *   <li>no {@code If-Match}: {@code 428 Precondition Required}, so an update can never blindly overwrite;
- *   <li>not a version this service issued: {@code 400};
+ *   <li>no {@code If-Match}, or {@code *}: {@code 428 Precondition Required}. RFC 9110 lets {@code *} mean "if it
+ *       exists", but that would skip the version check, so a specific ETag is required;
+ *   <li>a weak ETag ({@code W/"3"}): {@code 412}, because changes use the strong comparison (RFC 9110, 13.1.1);
+ *   <li>not an ETag this service issued: {@code 400};
  *   <li>an outdated version (someone else changed it since): {@code 412 Precondition Failed}.
  * </ul>
+ *
+ * Every change to an existing resource (update, status change, delete) needs it, not only updates: an admin acting on
+ * an outdated view must not cancel or delete something they have not seen.
  */
 public final class Versions {
 
@@ -24,13 +29,17 @@ public final class Versions {
 
     /** The version in an {@code If-Match} header. */
     public static long fromIfMatch(String ifMatch) {
-        if (ifMatch == null || ifMatch.isBlank()) {
+        String value = ifMatch == null ? "" : ifMatch.strip();
+        if (value.isEmpty() || value.equals("*")) {
             throw problem(
                     HttpStatus.PRECONDITION_REQUIRED,
                     "Precondition required",
                     "Send the ETag you read in an If-Match header, so your change cannot overwrite someone else's.");
         }
-        String value = ifMatch.strip();
+        if (value.startsWith("W/")) {
+            // A weak ETag never matches in the strong comparison that changes require.
+            throw stale();
+        }
         if (value.length() < 3
                 || value.length() > 21
                 || value.charAt(0) != '"'

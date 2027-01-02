@@ -97,7 +97,14 @@ class VenuesIT {
         assertThat(send(mvc.put().uri(ADMIN_VENUES + "/" + UUID.randomUUID()), venue("X", "Y", 1), "\"0\""))
                 .hasStatus(404);
 
-        assertThat(mvc.delete().uri(uri).header("Authorization", admin)).hasStatus(204);
+        assertThat(mvc.delete().uri(uri).header("Authorization", admin))
+                .as("no If-Match")
+                .hasStatus(428);
+        assertThat(mvc.delete().uri(uri).header("Authorization", admin).header("If-Match", "\"0\""))
+                .as("outdated view")
+                .hasStatus(412);
+        assertThat(mvc.delete().uri(uri).header("Authorization", admin).header("If-Match", "\"1\""))
+                .hasStatus(204);
         assertThat(mvc.get().uri("/api/v1/venues/" + id)).hasStatus(404);
     }
 
@@ -127,7 +134,10 @@ class VenuesIT {
         Venue arena = catalog.venue("Arena", "Curitiba");
         catalog.event("Show", arena, EventCategory.CONCERT, Duration.ofDays(3), TestCatalog.cancelled());
 
-        assertThat(mvc.delete().uri(ADMIN_VENUES + "/" + arena.getId()).header("Authorization", admin))
+        assertThat(mvc.delete()
+                        .uri(ADMIN_VENUES + "/" + arena.getId())
+                        .header("Authorization", admin)
+                        .header("If-Match", "\"0\""))
                 .hasStatus(409)
                 .bodyJson()
                 .extractingPath("$.title")

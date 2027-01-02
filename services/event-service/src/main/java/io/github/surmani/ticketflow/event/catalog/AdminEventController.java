@@ -101,18 +101,20 @@ class AdminEventController {
     @Operation(
             operationId = "publishEvent",
             summary = "Publish a draft",
-            description = "Only drafts, and only before the event starts (409).")
-    ResponseEntity<AdminEventResponse> publish(@PathVariable UUID id) {
-        return withEtag(admin.publish(id));
+            description = "Only drafts, and only before the event starts (409). Needs If-Match like an update.")
+    ResponseEntity<AdminEventResponse> publish(
+            @PathVariable UUID id, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        return withEtag(admin.publish(id, Versions.fromIfMatch(ifMatch)));
     }
 
     @PostMapping("/{id}/cancel")
     @Operation(
             operationId = "cancelEvent",
             summary = "Cancel an event",
-            description = "Final: a cancelled event can no longer change.")
-    ResponseEntity<AdminEventResponse> cancel(@PathVariable UUID id) {
-        return withEtag(admin.cancel(id));
+            description = "Final: a cancelled event can no longer change. Needs If-Match like an update.")
+    ResponseEntity<AdminEventResponse> cancel(
+            @PathVariable UUID id, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        return withEtag(admin.cancel(id, Versions.fromIfMatch(ifMatch)));
     }
 
     @DeleteMapping("/{id}")
@@ -120,9 +122,9 @@ class AdminEventController {
     @Operation(
             operationId = "deleteEvent",
             summary = "Delete a draft",
-            description = "Published events are cancelled instead (409).")
-    void delete(@PathVariable UUID id) {
-        admin.delete(id);
+            description = "Published events are cancelled instead (409). Needs If-Match like an update.")
+    void delete(@PathVariable UUID id, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        admin.delete(id, Versions.fromIfMatch(ifMatch));
     }
 
     private static ResponseEntity<AdminEventResponse> withEtag(AdminEventResponse event) {

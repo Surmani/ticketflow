@@ -74,8 +74,9 @@ public class VenueService {
 
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
-    public void delete(UUID id) {
+    public void delete(UUID id, long expectedVersion) {
         Venue venue = find(id);
+        Versions.requireCurrent(venue.getVersion(), expectedVersion);
         if (usage.hasEvents(id)) {
             throw new ConflictException(
                     "Venue in use", "Events take place at this venue. Move or delete them before deleting the venue.");

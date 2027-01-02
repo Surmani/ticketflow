@@ -75,7 +75,13 @@ class AdminEventsIT {
         assertThat(updated).hasStatus(200).hasHeader("ETag", "\"1\"");
         assertThat(read(updated, "$.name")).isEqualTo("Rock festival 2027");
 
-        assertThat(mvc.post().uri(EVENTS + "/" + id + "/publish").header("Authorization", admin))
+        assertThat(change(mvc.post().uri(EVENTS + "/" + id + "/publish"), null))
+                .as("status changes need If-Match too")
+                .hasStatus(428);
+        assertThat(change(mvc.post().uri(EVENTS + "/" + id + "/publish"), "\"0\""))
+                .as("publishing an outdated view")
+                .hasStatus(412);
+        assertThat(change(mvc.post().uri(EVENTS + "/" + id + "/publish"), "\"1\""))
                 .hasStatus(200)
                 .hasHeader("ETag", "\"2\"")
                 .bodyJson()
@@ -84,17 +90,21 @@ class AdminEventsIT {
         assertThat(mvc.get().uri("/api/v1/events/" + id))
                 .as("published events are public")
                 .hasStatus(200);
-        assertThat(mvc.post().uri(EVENTS + "/" + id + "/publish").header("Authorization", admin))
+        assertThat(change(mvc.post().uri(EVENTS + "/" + id + "/publish"), "\"2\""))
                 .hasStatus(409)
                 .bodyJson()
                 .extractingPath("$.title")
                 .isEqualTo("Not a draft");
-        assertThat(mvc.delete().uri(EVENTS + "/" + id).header("Authorization", admin))
+        assertThat(change(mvc.delete().uri(EVENTS + "/" + id), "\"2\""))
                 .as("published events are cancelled, not deleted")
                 .hasStatus(409);
 
-        assertThat(mvc.post().uri(EVENTS + "/" + id + "/cancel").header("Authorization", admin))
+        assertThat(change(mvc.post().uri(EVENTS + "/" + id + "/cancel"), "\"1\""))
+                .as("cancelling an outdated view: the event was published since")
+                .hasStatus(412);
+        assertThat(change(mvc.post().uri(EVENTS + "/" + id + "/cancel"), "\"2\""))
                 .hasStatus(200)
+                .hasHeader("ETag", "\"3\"")
                 .bodyJson()
                 .extractingPath("$.status")
                 .isEqualTo("CANCELLED");
@@ -106,9 +116,9 @@ class AdminEventsIT {
                 .bodyJson()
                 .extractingPath("$.title")
                 .isEqualTo("Event cancelled");
-        assertThat(mvc.post().uri(EVENTS + "/" + id + "/cancel").header("Authorization", admin))
+        assertThat(change(mvc.post().uri(EVENTS + "/" + id + "/cancel"), "\"3\""))
                 .hasStatus(409);
-        assertThat(mvc.post().uri(EVENTS + "/" + id + "/publish").header("Authorization", admin))
+        assertThat(change(mvc.post().uri(EVENTS + "/" + id + "/publish"), "\"3\""))
                 .hasStatus(409);
     }
 
@@ -126,11 +136,17 @@ class AdminEventsIT {
                 .bodyJson()
                 .extractingPath("$.title")
                 .isEqualTo("Precondition required");
-        for (String bad : new String[] {"0", "W/\"0\"", "\"abc\"", "\"-1\"", "*", "\"99999999999999999999\""}) {
+        for (String bad : new String[] {"0", "\"abc\"", "\"-1\"", "\"99999999999999999999\""}) {
             assertThat(send(mvc.put().uri(uri), body("Bad precondition", arena.getId()), bad))
                     .as(bad)
                     .hasStatus(400);
         }
+        assertThat(send(mvc.put().uri(uri), body("Any version", arena.getId()), "*"))
+                .as("* would skip the version check")
+                .hasStatus(428);
+        assertThat(send(mvc.put().uri(uri), body("Weak tag", arena.getId()), "W/\"0\""))
+                .as("weak tags never match the strong comparison")
+                .hasStatus(412);
         assertThat(send(mvc.put().uri(uri), body("First admin", arena.getId()), "\"0\""))
                 .hasStatus(200);
         assertThat(send(mvc.put().uri(uri), body("Second admin, stale copy", arena.getId()), "\"0\""))
@@ -186,7 +202,7 @@ class AdminEventsIT {
         UUID id = catalog.event("Yesterday", arena, EventCategory.OTHER, ofDays(-1), draft())
                 .getId();
 
-        assertThat(mvc.post().uri(EVENTS + "/" + id + "/publish").header("Authorization", admin))
+        assertThat(change(mvc.post().uri(EVENTS + "/" + id + "/publish"), "\"0\""))
                 .hasStatus(409)
                 .bodyJson()
                 .extractingPath("$.title")
@@ -194,17 +210,17 @@ class AdminEventsIT {
     }
 
     @Test
-    void draftsCanBeDeleted() {
+    void draftsCanBeDeletedWithTheCurrentEtag() {
         UUID id = catalog.event("Draft", arena, EventCategory.OTHER, ofDays(3), draft())
                 .getId();
+        String uri = EVENTS + "/" + id;
 
-        assertThat(mvc.delete().uri(EVENTS + "/" + id).header("Authorization", admin))
-                .hasStatus(204);
-        assertThat(mvc.delete().uri(EVENTS + "/" + id).header("Authorization", admin))
-                .hasStatus(404);
-        assertThat(mvc.get().uri(EVENTS + "/" + id).header("Authorization", admin))
-                .hasStatus(404);
-        assertThat(mvc.post().uri(EVENTS + "/" + UUID.randomUUID() + "/publish").header("Authorization", admin))
+        assertThat(change(mvc.delete().uri(uri), null)).hasStatus(428);
+        assertThat(change(mvc.delete().uri(uri), "\"1\"")).hasStatus(412);
+        assertThat(change(mvc.delete().uri(uri), "\"0\"")).hasStatus(204);
+        assertThat(change(mvc.delete().uri(uri), "\"0\"")).hasStatus(404);
+        assertThat(mvc.get().uri(uri).header("Authorization", admin)).hasStatus(404);
+        assertThat(change(mvc.post().uri(EVENTS + "/" + UUID.randomUUID() + "/publish"), "\"0\""))
                 .hasStatus(404);
     }
 
@@ -264,7 +280,7 @@ class AdminEventsIT {
         // Defense in depth: called directly, without a request, admin operations still need an admin.
         assertThatThrownBy(() -> adminService.list(null, EventSearch.none(), null, 0, 10))
                 .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
-        assertThatThrownBy(() -> adminService.delete(UUID.randomUUID()))
+        assertThatThrownBy(() -> adminService.delete(UUID.randomUUID(), 0))
                 .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
     }
 
@@ -287,6 +303,14 @@ class AdminEventsIT {
         request.header("Authorization", admin)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json);
+        if (ifMatch != null) {
+            request.header("If-Match", ifMatch);
+        }
+        return request.exchange();
+    }
+
+    private MvcTestResult change(MockMvcRequestBuilder request, String ifMatch) {
+        request.header("Authorization", admin);
         if (ifMatch != null) {
             request.header("If-Match", ifMatch);
         }

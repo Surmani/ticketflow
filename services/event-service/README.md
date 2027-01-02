@@ -32,17 +32,20 @@ key, so pages stay stable.
 |---|---|---|
 | `GET` | `/admin/events` | Events in any status, same filters plus `status`; also sorts by `createdAt`, `updatedAt` |
 | `POST` | `/admin/events` | Create an event (as a draft) at an existing venue |
-| `GET` / `PUT` | `/admin/events/{id}` | Read with its `ETag` / update with `If-Match` |
-| `POST` | `/admin/events/{id}/publish` | Draft → published, only before it starts |
-| `POST` | `/admin/events/{id}/cancel` | Draft or published → cancelled (final) |
-| `DELETE` | `/admin/events/{id}` | Only drafts; a published event is cancelled instead, keeping its history |
+| `GET` / `PUT` | `/admin/events/{id}` | Read with its `ETag` / update (`If-Match`) |
+| `POST` | `/admin/events/{id}/publish` | Draft → published, only before it starts (`If-Match`) |
+| `POST` | `/admin/events/{id}/cancel` | Draft or published → cancelled, final (`If-Match`) |
+| `DELETE` | `/admin/events/{id}` | Only drafts (`If-Match`); a published event is cancelled instead, keeping its history |
 | `POST` | `/admin/venues` | Create a venue; names are unique per city, ignoring case |
-| `GET` / `PUT` | `/admin/venues/{id}` | Read with its `ETag` / update with `If-Match` |
-| `DELETE` | `/admin/venues/{id}` | Only while no event (in any status) takes place there |
+| `GET` / `PUT` | `/admin/venues/{id}` | Read with its `ETag` / update (`If-Match`) |
+| `DELETE` | `/admin/venues/{id}` | Only while no event (in any status) takes place there (`If-Match`) |
 
-**Concurrent edits:** every admin response carries the version as an `ETag` (for example `"3"`). An update must send it
-back in `If-Match`: without it the answer is `428`, and if someone changed the resource in the meantime it is `412`,
-so nobody silently overwrites someone else's change.
+**Concurrent edits:** every admin response carries the version as an `ETag` (for example `"3"`). Every change to an
+existing resource (update, publish, cancel, delete) must send it back in `If-Match`: without it the answer is `428`,
+and if someone changed the resource in the meantime it is `412`. Nobody silently overwrites someone else's change, or
+cancels or deletes an event they have not seen in its current state. Two deliberate choices: `If-Match: *` is
+answered `428` (it would skip the version check), and a weak ETag (`W/"3"`) gets `412`, as changes use the strong
+comparison of RFC 9110.
 
 **Errors** are RFC 9457 problem responses with fixed texts, never internals: `400` invalid input (including control
 characters in text, which could forge log lines), `404`, `409` a rule refused the change (for example publishing a

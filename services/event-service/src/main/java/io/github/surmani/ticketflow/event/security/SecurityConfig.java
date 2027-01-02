@@ -81,8 +81,8 @@ public class SecurityConfig {
     @Order(1)
     @ConditionalOnBooleanProperty("springdoc.api-docs.enabled")
     SecurityFilterChain apiDocsFilterChain(HttpSecurity http) throws Exception {
+        // CSRF protection stays on (the default): only GET is allowed here, which it does not affect.
         return http.securityMatcher("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
-                .csrf(AbstractHttpConfigurer::disable)
                 .headers(ApiSecurityHeaders.withContentSecurityPolicy(API_DOCS_CONTENT_SECURITY_POLICY))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET)

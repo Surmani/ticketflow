@@ -19,8 +19,9 @@ class VersionsTest {
     void missingIsPreconditionRequiredAndGarbageIsBadRequest() {
         assertStatus(null, 428);
         assertStatus("  ", 428);
-        for (String bad :
-                new String[] {"7", "\"\"", "W/\"7\"", "\"7", "\"-7\"", "\"1e3\"", "\"" + "9".repeat(25) + "\"", "*"}) {
+        assertStatus("*", 428);
+        assertStatus("W/\"7\"", 412);
+        for (String bad : new String[] {"7", "\"\"", "\"7", "\"-7\"", "\"1e3\"", "\"" + "9".repeat(25) + "\""}) {
             assertStatus(bad, 400);
         }
     }

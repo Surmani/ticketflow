@@ -30,6 +30,8 @@ import org.springframework.web.ErrorResponseException;
  *   <li>only drafts can be deleted. A published event may have been seen (and, later, sold), so it is cancelled
  *       instead, keeping its history.
  * </ul>
+ *
+ * Every change to an existing event needs the version the admin read (see {@link Versions}).
  */
 @Service
 @PreAuthorize("hasRole('ADMIN')")
@@ -85,8 +87,9 @@ public class EventAdminService {
     }
 
     @Transactional
-    public AdminEventResponse publish(UUID id) {
+    public AdminEventResponse publish(UUID id, long expectedVersion) {
         Event event = find(id);
+        Versions.requireCurrent(event.getVersion(), expectedVersion);
         Instant now = clock.instant();
         if (event.getStatus() != EventStatus.DRAFT) {
             throw new ConflictException("Not a draft", "Only draft events can be published.");
@@ -99,16 +102,18 @@ public class EventAdminService {
     }
 
     @Transactional
-    public AdminEventResponse cancel(UUID id) {
+    public AdminEventResponse cancel(UUID id, long expectedVersion) {
         Event event = find(id);
+        Versions.requireCurrent(event.getVersion(), expectedVersion);
         requireNotCancelled(event);
         event.cancel(clock.instant());
         return AdminEventResponse.of(events.saveAndFlush(event));
     }
 
     @Transactional
-    public void delete(UUID id) {
+    public void delete(UUID id, long expectedVersion) {
         Event event = find(id);
+        Versions.requireCurrent(event.getVersion(), expectedVersion);
         if (event.getStatus() != EventStatus.DRAFT) {
             throw new ConflictException(
                     "Not a draft", "Only draft events can be deleted. Cancel a published event instead.");
