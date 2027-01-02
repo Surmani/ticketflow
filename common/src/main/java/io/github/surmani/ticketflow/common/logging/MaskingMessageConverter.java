@@ -1,4 +1,4 @@
-package io.github.surmani.ticketflow.auth.logging;
+package io.github.surmani.ticketflow.common.logging;
 
 import ch.qos.logback.classic.pattern.MessageConverter;
 import ch.qos.logback.classic.spi.ILoggingEvent;

@@ -1,4 +1,4 @@
-package io.github.surmani.ticketflow.auth.web;
+package io.github.surmani.ticketflow.common.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

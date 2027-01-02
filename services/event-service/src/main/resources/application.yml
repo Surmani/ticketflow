@@ -1,0 +1,62 @@
+# event-service configuration.
+# Credentials come only from environment variables: there are no default passwords here.
+spring:
+  application:
+    name: event-service
+  datasource:
+    url: ${EVENT_DB_URL:jdbc:postgresql://localhost:5432/event_db}
+    username: ${EVENT_DB_USERNAME:event_service}
+    password: ${EVENT_DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        # Keep values out of SQL exception messages and logs.
+        logServerErrorDetail: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      # The schema is owned by Flyway; Hibernate only checks that the mapping matches it.
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+
+event:
+  jwt:
+    # Public keys of the auth-service. The event-service never sees a private key and never issues tokens.
+    jwk-set-uri: ${EVENT_JWT_JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+    # Must match the auth-service's AUTH_JWT_ISSUER and audience.
+    issuer: ${EVENT_JWT_ISSUER:http://localhost:8081}
+    audience: ticketflow
+    jwks-timeout: 3s
+  # Browser origins allowed to call the API (CORS), comma-separated exact origins. Locally, the Angular dev server.
+  cors:
+    allowed-origins: ${EVENT_CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  http:
+    # Larger request bodies are refused with 413 before they are parsed.
+    max-request-body: 16KB
+
+server:
+  port: ${EVENT_SERVICE_PORT:8082}
+  # Every request is a small JSON document or has no body; big headers are refused by Tomcat.
+  max-http-request-header-size: 16KB
+  # Errors never show internals: no message, exception class, binding details or stack trace, and no HTML error page.
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+    include-binding-errors: never
+    whitelabel:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    # Never log SQL bind parameters.
+    org.hibernate.orm.jdbc.bind: OFF

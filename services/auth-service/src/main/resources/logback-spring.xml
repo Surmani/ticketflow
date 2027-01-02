@@ -1,20 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-  Spring Boot's default console logging, with sensitive values masked in messages and stack traces
-  (see io.github.surmani.ticketflow.auth.logging.LogMasker).
--->
+<!-- Console logging with passwords, tokens, card numbers and e-mails masked (shared with every service, see common). -->
 <configuration>
-    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
-
-    <!-- Declared after the defaults, so they replace the standard message and stack trace converters. -->
-    <conversionRule conversionWord="m" class="io.github.surmani.ticketflow.auth.logging.MaskingMessageConverter"/>
-    <conversionRule conversionWord="msg" class="io.github.surmani.ticketflow.auth.logging.MaskingMessageConverter"/>
-    <conversionRule conversionWord="message" class="io.github.surmani.ticketflow.auth.logging.MaskingMessageConverter"/>
-    <conversionRule conversionWord="wEx" class="io.github.surmani.ticketflow.auth.logging.MaskingThrowableConverter"/>
-
-    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
-
-    <root level="INFO">
-        <appender-ref ref="CONSOLE"/>
-    </root>
+    <include resource="io/github/surmani/ticketflow/common/logging/masked-console.xml"/>
 </configuration>

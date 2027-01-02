@@ -1,4 +1,4 @@
-package io.github.surmani.ticketflow.auth.logging;
+package io.github.surmani.ticketflow.common.logging;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;

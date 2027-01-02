@@ -2,6 +2,7 @@ package io.github.surmani.ticketflow.auth.jwt;
 
 import io.github.surmani.ticketflow.auth.user.Role;
 import io.github.surmani.ticketflow.auth.user.User;
+import io.github.surmani.ticketflow.common.security.JwtRoles;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Service;
 public class AccessTokenService {
 
     /** Claim with the user's roles. */
-    public static final String ROLES_CLAIM = "roles";
+    public static final String ROLES_CLAIM = JwtRoles.CLAIM;
 
     private final JwtEncoder encoder;
     private final JwtProperties properties;

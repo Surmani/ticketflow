@@ -1,0 +1,71 @@
+# event-service
+
+The TicketFlow event catalog: what the public can browse and what admins manage. Venues and seat maps arrive in the
+next issues of milestone M3.
+
+| | |
+|---|---|
+| Port | `8082` (`EVENT_SERVICE_PORT`) |
+| Database | `event_db` (PostgreSQL), user `event_service` |
+| Schema | Managed by Flyway: [`db/migration`](src/main/resources/db/migration) |
+| Health | `GET /actuator/health` |
+
+## API
+| Method | Path | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/events?page=&size=` | Public | Published events, soonest first (size 1–100) |
+| `GET` | `/api/v1/events/{id}` | Public | A published event; drafts, cancelled and unknown ids all get `404` |
+| `GET` | `/api/v1/admin/events?status=&page=&size=` | `ADMIN` | Every event with its status |
+
+Every other route needs a valid access token, so a new endpoint is protected until it is explicitly opened. Errors are
+RFC 9457 problem responses without internals.
+
+## How tokens are checked
+The event-service never issues tokens and never sees a private key. It checks the auth-service's access tokens with
+the public keys published at `EVENT_JWT_JWK_SET_URI` (default `http://localhost:8081/.well-known/jwks.json`).
+
+- **Only RS256**, with a valid signature, expiry (60 s clock skew), issuer (`EVENT_JWT_ISSUER`, must equal the
+  auth-service's `AUTH_JWT_ISSUER`) and audience `ticketflow`. Unsigned tokens, tokens signed with HMAC using the public
+  key (algorithm confusion), other keys and altered tokens get `401` with `invalid_token`.
+- **Roles** come from the `roles` claim: `/api/v1/admin/**` needs `ADMIN`, checked by URL and again with
+  `@PreAuthorize` on the controller and service (defense in depth).
+- **Key rotation needs no restart:** keys are cached and fetched again when a token names an unknown key id.
+- **The auth-service being down is not a reason to fail:** the service starts without it (keys are fetched on first
+  use), the public catalog keeps working, and tokens signed with an already cached key are still accepted. When a token
+  cannot be checked because the keys are unreachable, the answer is `503` with `Retry-After: 5`, within the
+  `jwks-timeout` (3 s), not `401`: the token may be valid, and the client must not drop its session.
+- A token sent to a **public** endpoint is still checked: a bad token is an error, not an anonymous request.
+
+## Shared protections
+From the `common` module, the same as the auth-service:
+- strict security headers (CSP `default-src 'none'`, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, HSTS on HTTPS);
+- CORS for the exact origins in `EVENT_CORS_ALLOWED_ORIGINS`;
+- bodies over 16 KB get `413` before parsing, headers over 16 KB are refused;
+- log masking for passwords, tokens, cards and e-mails.
+
+## Run locally
+With the infrastructure and the auth-service running (see the [auth-service README](../auth-service/README.md)):
+
+```bash
+# Linux/macOS: load the variables from .env first
+set -a; . ./.env; set +a
+./mvnw -pl services/event-service -am spring-boot:run
+```
+
+```powershell
+# Windows PowerShell: load the variables from .env first
+Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object { $k, $v = $_ -split '=', 2; Set-Item "env:$k" $v }
+.\mvnw -pl services/event-service -am spring-boot:run
+```
+
+Then `GET http://localhost:8082/api/v1/events`. For the admin route, log in on the auth-service and send the access
+token as `Authorization: Bearer <token>`.
+
+## Tests
+```bash
+./mvnw -pl services/event-service -am verify
+```
+Integration tests start a real PostgreSQL with Testcontainers (Docker must be running) and a stand-in auth-service:
+a local HTTP server that publishes a JWKS and signs tokens with RSA keys generated in memory, so no key is ever stored.
+They cover the public catalog, admin access, forged and expired tokens, key rotation and a hung auth-service. JaCoCo
+fails the build below 80% of lines or branches.

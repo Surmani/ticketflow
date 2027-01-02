@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Spring Boot's default console logging, with sensitive values masked in messages and stack traces
+  (see io.github.surmani.ticketflow.common.logging.LogMasker). Each service's logback-spring.xml includes this file.
+-->
+<included>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <!-- Declared after the defaults, so they replace the standard message and stack trace converters. -->
+    <conversionRule conversionWord="m" class="io.github.surmani.ticketflow.common.logging.MaskingMessageConverter"/>
+    <conversionRule conversionWord="msg" class="io.github.surmani.ticketflow.common.logging.MaskingMessageConverter"/>
+    <conversionRule conversionWord="message" class="io.github.surmani.ticketflow.common.logging.MaskingMessageConverter"/>
+    <conversionRule conversionWord="wEx" class="io.github.surmani.ticketflow.common.logging.MaskingThrowableConverter"/>
+
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</included>
